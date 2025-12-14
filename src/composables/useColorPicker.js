@@ -1,5 +1,5 @@
 // composables/useColorPicker.js
-import { ref } from 'vue';
+import { onBeforeUnmount, ref } from 'vue';
 
 const hue = ref(200);          // 0..360
 const saturation = ref(50);    // 0..100 (x)
@@ -7,6 +7,37 @@ const value = ref(50);         // 0..100 (y)
 const hexColor = ref('#FFFFFF');
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+let activeDragCleanup = null;
+
+function stopActiveDrag() {
+  if (activeDragCleanup) {
+    activeDragCleanup();
+    activeDragCleanup = null;
+  }
+}
+
+function startDrag(event, onUpdate) {
+  event.preventDefault();
+  event.stopPropagation();
+  stopActiveDrag();
+
+  const handleMove = (moveEvent) => onUpdate(moveEvent);
+  const handleStop = () => {
+    document.removeEventListener('mousemove', handleMove);
+    document.removeEventListener('mouseup', handleStop);
+    document.removeEventListener('mouseleave', handleStop);
+    window.removeEventListener('blur', handleStop);
+    activeDragCleanup = null;
+  };
+
+  document.addEventListener('mousemove', handleMove);
+  document.addEventListener('mouseup', handleStop);
+  document.addEventListener('mouseleave', handleStop);
+  window.addEventListener('blur', handleStop);
+  activeDragCleanup = handleStop;
+
+  onUpdate(event);
+}
 
 function hsvToRgb(h, s, v) {
   s /= 100; v /= 100;
@@ -64,6 +95,8 @@ function rgbToHex(r, g, b) {
 }
 
 export function useColorPicker() {
+  onBeforeUnmount(() => stopActiveDrag());
+
   function updateHex() {
     const { r, g, b } = hsvToRgb(hue.value, saturation.value, value.value);
     hexColor.value = rgbToHex(r, g, b);
@@ -80,8 +113,12 @@ export function useColorPicker() {
   }
 
   function handleColorSquareDrag(e, colorSquareEl) {
+    if (!colorSquareEl) return;
+
     const updateFromPoint = (event) => {
       const rect = colorSquareEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
       const x = clamp(event.clientX - rect.left, 0, rect.width);
       const y = clamp(event.clientY - rect.top, 0, rect.height);
 
@@ -90,42 +127,29 @@ export function useColorPicker() {
       updateHex();
     };
 
-    updateFromPoint(e);
-
-    const onMouseMove = (event) => updateFromPoint(event);
-    const onMouseUp = () => {
-      document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseup', onMouseUp);
-    };
-
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('mouseup', onMouseUp);
+    startDrag(e, updateFromPoint);
   }
 
   function handleHueDrag(e, hueSliderEl) {
+    if (!hueSliderEl) return;
+
     const updateHueValue = (event) => {
       const rect = hueSliderEl.getBoundingClientRect();
+      if (!rect.width) return;
+
       const x = clamp(event.clientX - rect.left, 0, rect.width);
       hue.value = (x / rect.width) * 360;
       updateHex();
     };
 
-    updateHueValue(e);
-
-    const onMouseMove = (event) => updateHueValue(event);
-    const onMouseUp = () => {
-      document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseup', onMouseUp);
-    };
-
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('mouseup', onMouseUp);
+    startDrag(e, updateHueValue);
   }
 
   return {
     hue,
     saturation,
-    value,       
+    value,
+    lightness: value, // alias for template usage
     hexColor,
     setFromHex,
     updateHex,

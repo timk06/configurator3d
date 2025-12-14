@@ -15,7 +15,7 @@ const hueSliderRef = ref(null);
 const {
     hue,
     saturation,
-    lightness,
+    value,
     hexColor,
     setFromHex,
     handleColorSquareDrag,
@@ -71,7 +71,7 @@ defineExpose({ loadLayerColor });
         >
             <div 
                 class="absolute w-4 h-4 border-2 border-white rounded-full shadow-lg pointer-events-none"
-                :style="{ left: `${saturation}%`, top: `${100 - lightness}%`, transform: 'translate(-50%, -50%)' }"
+                :style="{ left: `${saturation}%`, top: `${100 - value}%`, transform: 'translate(-50%, -50%)' }"
             />
         </div>
 
