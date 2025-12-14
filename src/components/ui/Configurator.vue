@@ -1,0 +1,186 @@
+    
+<script setup>
+import { ref } from 'vue';
+import { useConfiguration } from '@/composables/useConfiguration';
+import { productConfig } from '@/config/productConfig';
+import { Settings, X, Minus, Plus, ShoppingBag, Check } from 'lucide-vue-next';
+
+const { 
+  selectedSizeId,
+  quantity,
+  currentModel,
+  pricing,
+} = useConfiguration();
+
+const isOpen = ref(false);
+
+function togglePanel() {
+  isOpen.value = !isOpen.value;
+}
+</script>
+
+<template>
+  <div>
+
+    <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 scale-90" enter-to-class="opacity-100 scale-100" leave-active-class="transition duration-200" leave-from-class="opacity-100" leave-to-class="opacity-0">
+        <button v-if="!isOpen" @click="togglePanel"
+          class="fixed right-6 bottom-6 z-40 bg-text-main hover:bg-black text-white px-6 py-4 rounded-full shadow-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex items-center gap-3 group">
+          
+          <div class="flex flex-col items-start mr-2">
+            <span class="text-[10px] uppercase tracking-wider text-gray-400 font-bold leading-none">Gesamt</span>
+            <span class="text-lg font-bold leading-none">{{ pricing.total.toFixed(2) }}€</span>
+          </div>
+
+          <div class="w-px h-8 bg-white/20"></div>
+
+          <div class="flex items-center gap-2 font-medium">
+            Bestellen
+            <ShoppingBag class="w-5 h-5 group-hover:scale-110 transition-transform" />
+          </div>
+        </button>
+    </transition>
+
+    <!-- Overlay Backdrop -->
+    <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0" enter-to-class="opacity-100" leave-active-class="transition duration-200 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+        <div v-if="isOpen" @click="togglePanel" class="fixed inset-0 bg-black/20 backdrop-blur-xs z-40"></div>
+    </transition>
+
+    <!-- Side Panel (Rechts) -->
+    <transition 
+      enter-active-class="transition-transform duration-300 cubic-bezier(0.16, 1, 0.3, 1)" 
+      enter-from-class="translate-x-full"
+      enter-to-class="translate-x-0" 
+      leave-active-class="transition-transform duration-300 ease-in"
+      leave-from-class="translate-x-0" 
+      leave-to-class="translate-x-full"
+    >
+      <div v-if="isOpen" class="fixed right-0 top-0 h-screen w-full md:w-[420px] bg-white shadow-2xl z-50 flex flex-col border-l border-border">
+        
+        <!-- Header -->
+        <div class="flex items-center justify-between p-6 border-b border-gray-100">
+          <div>
+            <h2 class="text-2xl font-bold text-text-main">Zusammenfassung</h2>
+            <p class="text-sm text-text-muted">Überprüfen Sie Ihre Konfiguration</p>
+          </div>
+          <button @click="togglePanel" class="p-2 bg-gray-50 hover:bg-gray-100 rounded-full transition-colors text-text-main">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <!-- Scroll Content -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-8">
+          
+          <!-- 1. Modell Info -->
+          <div class="flex items-start gap-4">
+             <!-- Placeholder Image Box -->
+            <div class="w-20 h-20 bg-surface rounded-xl flex items-center justify-center text-text-muted">
+                <Settings class="w-8 h-8 opacity-20" />
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-text-main">{{ currentModel?.name }}</h3>
+                <p class="text-sm text-text-muted leading-relaxed mt-1">{{ currentModel?.description }}</p>
+            </div>
+          </div>
+
+          <div class="h-px bg-gray-100 w-full"></div>
+
+          <!-- 2. Größenwahl (Cards) -->
+          <div>
+            <label class="block text-xs font-bold text-text-muted uppercase tracking-wider mb-4">Größe Wählen</label>
+            <div class="grid gap-3">
+              <div v-for="size in productConfig.sizes" :key="size.id" @click="selectedSizeId = size.id" 
+                :class="[
+                    'relative p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between group',
+                    selectedSizeId === size.id ? 'border-primary bg-primary/5' : 'border-surface hover:border-gray-200 bg-white'
+                ]">
+                
+                <div class="flex items-center gap-3">
+                    <div :class="[
+                        'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
+                        selectedSizeId === size.id ? 'border-primary bg-primary text-white' : 'border-gray-300'
+                    ]">
+                        <div v-if="selectedSizeId === size.id" class="w-2 h-2 bg-white rounded-full"></div>
+                    </div>
+                    <div>
+                        <p class="font-bold text-text-main">{{ size.label }}</p>
+                        <p class="text-xs text-text-muted">Höhe: {{ size.heightCm }}cm</p>
+                    </div>
+                </div>
+                
+                <span class="font-bold text-text-main">{{ size.basePrice.toFixed(2) }}€</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Menge -->
+          <div>
+            <label class="block text-xs font-bold text-text-muted uppercase tracking-wider mb-4">Menge</label>
+            <div class="flex items-center justify-between bg-surface p-2 rounded-xl border border-transparent hover:border-gray-200 transition-colors">
+                <button @click="quantity = Math.max(1, quantity - 1)" class="w-10 h-10 flex items-center justify-center bg-white rounded-lg shadow-sm hover:text-primary transition-colors disabled:opacity-50">
+                    <Minus class="w-4 h-4" />
+                </button>
+                <span class="text-lg font-bold tabular-nums">{{ quantity }}</span>
+                <button @click="quantity++" class="w-10 h-10 flex items-center justify-center bg-white rounded-lg shadow-sm hover:text-primary transition-colors">
+                    <Plus class="w-4 h-4" />
+                </button>
+            </div>
+            
+            <!-- Dynamic Discount Badge -->
+            <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0 -translate-y-2" enter-to-class="opacity-100 translate-y-0" leave-active-class="transition duration-200" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                <div v-if="quantity >= 2" class="mt-3 flex items-center gap-2 text-sm text-green-600 bg-green-50 px-3 py-2 rounded-lg">
+                    <Check class="w-4 h-4" />
+                    <span v-if="quantity >= 10">25% Mengenrabatt aktiviert!</span>
+                    <span v-else-if="quantity >= 5">20% Mengenrabatt aktiviert!</span>
+                    <span v-else-if="quantity >= 3">15% Mengenrabatt aktiviert!</span>
+                    <span v-else>10% Mengenrabatt aktiviert!</span>
+                </div>
+            </transition>
+          </div>
+        </div>
+
+        <!-- Footer / Checkout -->
+        <div class="p-6 bg-surface border-t border-gray-100">
+            <div class="space-y-3 mb-6">
+                <div class="flex justify-between text-sm text-text-muted">
+                    <span>Zwischensumme</span>
+                    <span>{{ (pricing.basePrice * quantity).toFixed(2) }}€</span>
+                </div>
+                <div v-if="pricing.discount > 0" class="flex justify-between text-sm text-green-600 font-medium">
+                    <span>Rabatt</span>
+                    <span>-{{ pricing.discount.toFixed(2) }}€</span>
+                </div>
+                <div class="flex justify-between items-end pt-3 border-t border-gray-200">
+                    <span class="font-bold text-text-main">Gesamtsumme</span>
+                    <span class="text-2xl font-bold text-primary">{{ pricing.total.toFixed(2) }}€</span>
+                </div>
+            </div>
+
+            <button class="w-full bg-primary hover:bg-primary-hover text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2">
+                In den Warenkorb
+                <ShoppingBag class="w-5 h-5" />
+            </button>
+        </div>
+
+      </div>
+    </transition>
+  </div>
+</template>
+
+<style scoped>
+/* Schönerer Scrollbar für Chrome/Safari/Edge */
+.overflow-y-auto::-webkit-scrollbar {
+  width: 6px;
+}
+.overflow-y-auto::-webkit-scrollbar-track {
+  background: transparent;
+}
+.overflow-y-auto::-webkit-scrollbar-thumb {
+  background-color: rgba(0,0,0,0.1);
+  border-radius: 20px;
+}
+.overflow-y-auto::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0,0,0,0.2);
+}
+</style>
+
+  

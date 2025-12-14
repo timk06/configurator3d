@@ -1,19 +1,24 @@
 <script setup>
 import Header from './components/ui/Header.vue';
-import SideBar from './components/ui/SideBar.vue';
-import Editor from './components/ui/Editor.vue';
-
+import Editor from './views/EditorView.vue';
+import Configurator from './components/ui/Configurator.vue';
 
 </script>
 
 <template>
-  <Header />
-  <main>
-    <div class="flex flex-row h-screen">
-      <SideBar/>
-      <Editor/>
-    </div>
-  </main>
+  <div class="h-screen w-full flex flex-col bg-surface overflow-hidden font-sans text-text-main">
+    <!-- 1. Header (Fest oben) -->
+    <Header />
+
+    <!-- 2. Main Area (Füllt den Rest) -->
+    <main class="relative flex-1 w-full h-full isolate">
+      <!-- Der Editor ist der Hintergrund und die Arbeitsfläche -->
+      <Editor />
+      
+      <!-- Der Configurator liegt als Overlay "darüber" (z-50), aber der Button ist unten rechts -->
+      <Configurator />
+    </main>
+  </div>
 </template>
 
 <style scoped>
