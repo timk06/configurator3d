@@ -1,113 +1,135 @@
 // composables/useColorPicker.js
 import { ref } from 'vue';
 
-const hue = ref(200);
-const saturation = ref(50);
-const lightness = ref(50);
+const hue = ref(200);          // 0..360
+const saturation = ref(50);    // 0..100 (x)
+const value = ref(50);         // 0..100 (y)
 const hexColor = ref('#FFFFFF');
 
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+function hsvToRgb(h, s, v) {
+  s /= 100; v /= 100;
+  const c = v * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = v - c;
+
+  let r = 0, g = 0, b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+
+  return {
+    r: Math.round((r + m) * 255),
+    g: Math.round((g + m) * 255),
+    b: Math.round((b + m) * 255),
+  };
+}
+
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const d = max - min;
+
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = 60 * (((g - b) / d) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+  }
+  if (h < 0) h += 360;
+
+  const s = max === 0 ? 0 : (d / max);
+  const v = max;
+
+  return { h, s: s * 100, v: v * 100 };
+}
+
+function hexToRgb(hex) {
+  const clean = (hex || '').replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+
+function rgbToHex(r, g, b) {
+  const to = (n) => n.toString(16).padStart(2, '0').toUpperCase();
+  return `#${to(r)}${to(g)}${to(b)}`;
+}
+
 export function useColorPicker() {
-    
-    function hslToHex(h, s, l) {
-        l /= 100;
-        const a = s * Math.min(l, 1 - l) / 100;
-        const f = n => {
-            const k = (n + h / 30) % 12;
-            const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-            return Math.round(255 * color).toString(16).padStart(2, '0');
-        };
-        return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
-    }
+  function updateHex() {
+    const { r, g, b } = hsvToRgb(hue.value, saturation.value, value.value);
+    hexColor.value = rgbToHex(r, g, b);
+  }
 
-    function hexToHsl(hex) {
-        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-        if (!result) return { h: 0, s: 0, l: 50 };
+  function setFromHex(hex) {
+    const rgb = hexToRgb(hex);
+    if (!rgb) return;
+    const hsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    hue.value = hsv.h;
+    saturation.value = hsv.s;
+    value.value = hsv.v;
+    updateHex();
+  }
 
-        let r = parseInt(result[1], 16) / 255;
-        let g = parseInt(result[2], 16) / 255;
-        let b = parseInt(result[3], 16) / 255;
+  function handleColorSquareDrag(e, colorSquareEl) {
+    const updateFromPoint = (event) => {
+      const rect = colorSquareEl.getBoundingClientRect();
+      const x = clamp(event.clientX - rect.left, 0, rect.width);
+      const y = clamp(event.clientY - rect.top, 0, rect.height);
 
-        const max = Math.max(r, g, b), min = Math.min(r, g, b);
-        let h, s, l = (max + min) / 2;
-
-        if (max === min) {
-            h = s = 0;
-        } else {
-            const d = max - min;
-            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-            switch (max) {
-                case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
-                case g: h = ((b - r) / d + 2) / 6; break;
-                case b: h = ((r - g) / d + 4) / 6; break;
-            }
-        }
-
-        return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
-    }
-
-    function updateHex() {
-        hexColor.value = hslToHex(hue.value, saturation.value, lightness.value);
-    }
-
-    function setFromHex(hex) {
-        const hsl = hexToHsl(hex);
-        hue.value = hsl.h;
-        saturation.value = hsl.s;
-        lightness.value = hsl.l;
-        hexColor.value = hex.toUpperCase();
-    }
-
-    function handleColorSquareDrag(e, colorSquareEl) {
-        const updateColor = (event) => {
-            const rect = colorSquareEl.getBoundingClientRect();
-            const x = Math.max(0, Math.min(event.clientX - rect.left, rect.width));
-            const y = Math.max(0, Math.min(event.clientY - rect.top, rect.height));
-
-            saturation.value = (x / rect.width) * 100;
-            lightness.value = 100 - (y / rect.height) * 100;
-            updateHex();
-        };
-
-        updateColor(e);
-
-        const onMouseMove = (event) => updateColor(event);
-        const onMouseUp = () => {
-            document.removeEventListener('mousemove', onMouseMove);
-            document.removeEventListener('mouseup', onMouseUp);
-        };
-
-        document.addEventListener('mousemove', onMouseMove);
-        document.addEventListener('mouseup', onMouseUp);
-    }
-
-    function handleHueDrag(e, hueSliderEl) {
-        const updateHueValue = (event) => {
-            const rect = hueSliderEl.getBoundingClientRect();
-            const x = Math.max(0, Math.min(event.clientX - rect.left, rect.width));
-            hue.value = (x / rect.width) * 360;
-            updateHex();
-        };
-
-        updateHueValue(e);
-
-        const onMouseMove = (event) => updateHueValue(event);
-        const onMouseUp = () => {
-            document.removeEventListener('mousemove', onMouseMove);
-            document.removeEventListener('mouseup', onMouseUp);
-        };
-
-        document.addEventListener('mousemove', onMouseMove);
-        document.addEventListener('mouseup', onMouseUp);
-    }
-
-    return {
-        hue,
-        saturation,
-        lightness,
-        hexColor,
-        setFromHex,
-        updateHex,
-        handleColorSquareDrag,
-        handleHueDrag
+      saturation.value = (x / rect.width) * 100;
+      value.value = 100 - (y / rect.height) * 100;
+      updateHex();
     };
+
+    updateFromPoint(e);
+
+    const onMouseMove = (event) => updateFromPoint(event);
+    const onMouseUp = () => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }
+
+  function handleHueDrag(e, hueSliderEl) {
+    const updateHueValue = (event) => {
+      const rect = hueSliderEl.getBoundingClientRect();
+      const x = clamp(event.clientX - rect.left, 0, rect.width);
+      hue.value = (x / rect.width) * 360;
+      updateHex();
+    };
+
+    updateHueValue(e);
+
+    const onMouseMove = (event) => updateHueValue(event);
+    const onMouseUp = () => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }
+
+  return {
+    hue,
+    saturation,
+    value,       
+    hexColor,
+    setFromHex,
+    updateHex,
+    handleColorSquareDrag,
+    handleHueDrag,
+  };
 }

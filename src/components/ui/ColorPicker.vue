@@ -55,12 +55,19 @@ defineExpose({ loadLayerColor });
             <p class="text-xs text-text-secondary">{{ layer?.displayName }}</p>
         </div>
 
-        <!-- Color Square -->
+        <!-- Color Square (Optimiert) -->
+        <!-- Hintergrundfarbe = Hue, darüber Gradienten für Weiß und Schwarz -->
         <div 
             ref="colorSquareRef"
             class="relative w-full h-48 mb-3 rounded-lg overflow-hidden cursor-crosshair border border-border"
             @mousedown="onColorSquareMouseDown"
-            :style="{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hue}, 100%, 50%))` }"
+            :style="{
+                backgroundColor: `hsl(${hue}, 100%, 50%)`,
+                backgroundImage: `
+                    linear-gradient(to top, #000, transparent), 
+                    linear-gradient(to right, #fff, transparent)
+                `
+            }"
         >
             <div 
                 class="absolute w-4 h-4 border-2 border-white rounded-full shadow-lg pointer-events-none"
@@ -74,7 +81,7 @@ defineExpose({ loadLayerColor });
                 ref="hueSliderRef"
                 class="relative w-full h-3 rounded-full cursor-pointer border border-border"
                 @mousedown="onHueSliderMouseDown"
-                style="background: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);"
+                style="background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);"
             >
                 <div 
                     class="absolute w-5 h-5 bg-white border-2 border-border rounded-full shadow-lg pointer-events-none"
@@ -90,8 +97,9 @@ defineExpose({ loadLayerColor });
                 v-model="hexColor"
                 @input="setFromHex(hexColor)"
                 type="text"
-                class="w-full px-3 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-mono text-sm"
+                class="w-full px-3 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-mono text-sm uppercase"
                 placeholder="#FFFFFF"
+                maxlength="7"
             >
         </div>
 
