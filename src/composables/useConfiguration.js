@@ -1,7 +1,7 @@
 import { ref, computed } from "vue";
 import { productConfig, calculatePrice } from "@/config/productConfig";
 
-const selectedModelId = ref('soldier');
+const selectedModelId = ref('footballer');
 const selectedSizeId = ref("sm");
 const quantity = ref(1);
 

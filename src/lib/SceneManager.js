@@ -14,7 +14,9 @@ export function createSceneManager() {
     let currentLoadedModel = null;
     let animationFrameId = null;
     let canvas = null;
-
+    let lastMousePosition = new THREE.Vector2(0, 0); 
+    let hasMouseMoved = false; 
+    let hoverCheckFunction = null;
     // ============================================
     // INIT
     // ============================================
@@ -75,60 +77,113 @@ export function createSceneManager() {
         canvas.appendChild(renderer.domElement);
     }
 
-    function setupControls() {
+     function setupControls() {
         controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.05;
-
-        controls.target.set(0, 1.25, 0);
-        controls.minDistance = 2;
-        controls.maxDistance = 10; // Etwas mehr Zoom-Out erlauben für große Modelle
-        controls.maxPolarAngle = Math.PI / 2; // Verhindert unter den Boden schauen
+        
+        // WICHTIG: Mehr Freiheit beim Drehen
+        controls.minPolarAngle = 0; // Ganz von oben schauen erlaubt
+        controls.maxPolarAngle = Math.PI / 1.9; // Fast bis zum Boden (verhindert Kamera unter Boden)
+        
+        // Standard-Werte (werden später dynamisch überschrieben)
+        controls.minDistance = 0.5;
+        controls.maxDistance = 20;
+        
+        // Panning (Verschieben mit Rechtsklick) erlauben?
+        controls.enablePan = true; 
+        controls.panSpeed = 0.5;
     }
-    function setupHoverHandler(onHover, onHoverOut) {
+    function fitCameraToModel(model, offset = 1.5) {
+        if (!camera || !controls) return;
+
+        // 1. Bounding Box des Modells berechnen
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        
+        box.getSize(size);
+        box.getCenter(center);
+
+        // 2. Größte Dimension finden (Höhe, Breite oder Tiefe)
+        const maxDim = Math.max(size.x, size.y, size.z);
+
+        // 3. Field of View (FOV) berücksichtigen
+        // Wir berechnen, wie weit die Kamera weg sein muss, um das Objekt ganz zu sehen.
+        const fov = camera.fov * (Math.PI / 180);
+        let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
+
+        // 4. Faktor draufrechnen, damit es nicht am Rand klebt (offset)
+        cameraZ *= offset; 
+
+        // 5. Kamera-Position setzen
+        // Wir positionieren die Kamera leicht erhöht (y) und zurückversetzt (z)
+        const direction = new THREE.Vector3(0, 0.5, 1).normalize(); // Blickwinkel schräg von vorne
+        const position = center.clone().add(direction.multiplyScalar(cameraZ));
+
+        // Animation für weichen Übergang (Optional, hier setzen wir es hart für Instant-Fit)
+        camera.position.copy(position);
+        
+        // 6. Controls anpassen
+        controls.target.copy(center); // Drehpunkt ist exakt die Mitte des Modells
+        
+        // Dynamische Limits setzen (User kann nah ran, aber nicht ins Modell)
+        controls.minDistance = maxDim * 0.2; 
+        // User kann weit weg, aber nicht unendlich
+        controls.maxDistance = maxDim * 5; 
+
+        controls.update();
+        
+        console.log(`Camera fitted to model. Center: ${center.y.toFixed(2)}, Dist: ${cameraZ.toFixed(2)}`);
+    }
+     function setupHoverHandler(onHover, onHoverOut) {
         const raycaster = new THREE.Raycaster();
-        const mouse = new THREE.Vector2();
         let currentHovered = null;
 
-        renderer.domElement.addEventListener('mousemove', (event) => {
-           const rect = renderer.domElement.getBoundingClientRect();
-            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        // Diese Funktion führt den eigentlichen Check durch
+        // Wir speichern sie in einer Variable, damit wir sie auch von außen rufen können
+        hoverCheckFunction = () => {
+            // Wenn die Maus noch nie bewegt wurde (oder außerhalb ist), abbrechen
+            if (!hasMouseMoved) return;
 
-            raycaster.setFromCamera(mouse, camera);
-        
-            // 1. Alle Schnittpunkte finden
-            const intersects = raycaster.intersectObjects(scene.children, true);
+            raycaster.setFromCamera(lastMousePosition, camera);
             
-            // 2. Filtern: Wir wollen nur Meshes, die sichtbar sind
-            // (Der emissive Check ist hier unnötig strikt, das Mesh muss nur existieren)
-            const meshHit = intersects.find(i => i.object.isMesh );
+            if(scene) scene.updateMatrixWorld(true);
+            
+            const intersects = raycaster.intersectObjects(scene.children, true);
+            const meshHit = intersects.find(i => i.object.isMesh && i.object.visible);
 
             if (meshHit) {
-          
                 const hitObject = meshHit.object;
-
                 if (currentHovered !== hitObject) {
-                
-                    // 1. Altes Objekt deaktivieren
-                    if (currentHovered) {
-                        onHoverOut?.(currentHovered);
-                    }
-                    
-                    // 2. Neues Objekt aktivieren
+                    if (currentHovered) onHoverOut?.(currentHovered);
                     currentHovered = hitObject;
                     onHover?.(hitObject);
                 }
-              
-                
             } else {
-                
                 if (currentHovered) {
                     onHoverOut?.(currentHovered);
                     currentHovered = null;
                 }
             }
+        };
+
+        // Event Listener aktualisiert nur die Position und ruft Check auf
+        renderer.domElement.addEventListener('mousemove', (event) => {
+            const rect = renderer.domElement.getBoundingClientRect();
+            lastMousePosition.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            lastMousePosition.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            hasMouseMoved = true;
+            hoverCheckFunction();
         });
+    }
+
+    // Neue Funktion für die API: Erzwingt ein sofortiges Update
+    function triggerHoverCheck() {
+        if (hoverCheckFunction) {
+            hoverCheckFunction();
+        }
     }
     function setupLighting() {
         // Key Light (Hauptlicht)
@@ -258,15 +313,15 @@ export function createSceneManager() {
         renderer.domElement.addEventListener('click', (event) => {
             // 1. Korrektes Rect holen (wie beim Hover)
             const rect = renderer.domElement.getBoundingClientRect();
-            
+
             // 2. Präzise Mausberechnung
             mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
             mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
             raycaster.setFromCamera(mouse, camera);
-            
+
             // 3. Matrix Update (wichtig!)
-            if(scene) scene.updateMatrixWorld(true);
+            if (scene) scene.updateMatrixWorld(true);
 
             // 4. Schnittpunkte suchen
             const intersects = raycaster.intersectObjects(scene.children, true);
@@ -291,7 +346,7 @@ export function createSceneManager() {
         // Lifecycle
         init,
         dispose,
-
+  fitCameraToModel,
         // Model Management
         loadModel,
         setModel,
@@ -301,7 +356,7 @@ export function createSceneManager() {
         setupHoverHandler,
         // Interaction
         setupClickHandler,
-
+ triggerHoverCheck, 
         // Direct access (falls nötig)
         getScene: () => scene,
         getCamera: () => camera,

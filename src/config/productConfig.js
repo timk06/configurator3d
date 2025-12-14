@@ -7,36 +7,67 @@ export const productConfig = {
   /**
    * VERFÜGBARE MODELLE / FIGURTYPEN
    */
-  models: [
+ models: [
     {
       id: 'soldier',
       name: 'Vanguard Soldier',
       description: 'Moderner Soldat mit Rüstung und Helm',
       filePath: '/src/assets/models/Soldier.fbx',
-      thumbnail: '/src/assets/thumbnails/soldier.jpg',
       basePrice: 29.99,
-
-      // Modell-spezifische Maße (in cm bei 100% Skalierung)
       dimensions: {
         height: 18,
         width: 8,
         depth: 6
-      },
-
-      // Verfügbare Layer für dieses Modell
-      layers: [
-        { id: 'vanguard_Mesh', name: 'Körper', defaultColor: '#2c3e50' },
-        { id: 'vanguard_visor', name: 'Visier', defaultColor: '#3498db' }
-      ],
-
-      // Verfügbare Posen für dieses Modell
-      poses: [
-        { id: 'idle', name: 'Stehend', priceModifier: 0 },
-        { id: 'walk', name: 'Laufend', priceModifier: 0 },
-        { id: 'run', name: 'Rennend', priceModifier: 2.99 }
-      ]
+      }
     },
-    
+    {
+      id: 'footballer',
+      name: 'Pro Striker',
+      description: 'Dynamischer Fußballspieler in Trikot-Garnitur',
+      filePath: '/src/assets/models/Footballer.fbx',
+      basePrice: 29.99,
+      dimensions: {
+        height: 18,
+        width: 7,
+        depth: 5
+      }
+    },
+    {
+      id: 'archer',
+      name: 'Archer',
+      description: 'Präziser Bogenschütze',
+      filePath: '/src/assets/models/Archer.fbx',
+      basePrice: 29.99,
+      dimensions: {
+        height: 18,
+        width: 8,
+        depth: 6
+      }
+    },
+    {
+      id: 'ganfaul',
+      name: 'Ganfaul',
+      description: 'Mächtiger Zauberer',
+      filePath: '/src/assets/models/Ganfaul.fbx',
+      basePrice: 34.99,
+      dimensions: {
+        height: 19,
+        width: 9,
+        depth: 7
+      }
+    },
+    {
+      id: 'car',
+      name: 'Sportwagen',
+      description: 'High-Performance Fahrzeug',
+      filePath: '/src/assets/models/car.glb',
+      basePrice: 49.99,
+      dimensions: {
+        height: 5,
+        width: 10,
+        depth: 20
+      }
+    }
   ],
 
   /**

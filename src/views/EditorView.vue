@@ -7,12 +7,13 @@ import { createModelLoader } from '@/lib/ModelLoader';
 import { productConfig } from '@/config/productConfig';
 import LayerSelector from '@/components/ui/LayerSelector.vue';
 import ColorPicker from '@/components/ui/ColorPicker.vue';
-import { ChevronDown } from 'lucide-vue-next'; 
 
+import { ChevronDown, Loader2, X } from 'lucide-vue-next';
 const canvasRef = ref(null);
 const colorPickerRef = ref(null);
 const layerSelectorContainerRef = ref(null); 
 
+const isLoading = ref(false);
 // Composables
 const { setLayers, layers } = useModel();
 const { selectedModelId, selectedSizeId } = useConfiguration();
@@ -79,11 +80,36 @@ function handleGlobalClick(event) {
 }
 
 async function loadModel(modelConfig) {
+    // 1. Start Loading
+    isLoading.value = true;
     resetSelection();
-    const extractedLayers = await modelLoader.loadModel(modelConfig);
-    setLayers(extractedLayers);
-    const size = availableSizes.find(s => s.id === selectedSizeId.value);
-    if (size) modelLoader.applySize(size.scaleFactor);
+
+
+    const minLoadTime = new Promise(resolve => setTimeout(resolve, 600));
+
+    try {
+        // Parallel: Modell laden UND Mindestwartezeit abwarten
+        const [extractedLayers] = await Promise.all([
+            modelLoader.loadModel(modelConfig),
+            minLoadTime
+        ]);
+
+        setLayers(extractedLayers);
+
+        const size = availableSizes.find(s => s.id === selectedSizeId.value);
+        if (size) modelLoader.applySize(size.scaleFactor);
+
+        // Hover Check erzwingen (wie besprochen)
+        setTimeout(() => {
+            sceneManager.triggerHoverCheck();
+        }, 50);
+
+    } catch (error) {
+        console.error("Fehler beim Laden:", error);
+    } finally {
+        // 2. Stop Loading (löst die Fade-Out Transition aus)
+        isLoading.value = false;
+    }
 }
 
 watch(selectedModelId, (newId) => {
@@ -128,73 +154,136 @@ onUnmounted(() => {
 });
 </script>
 
+    
 <template>
-    <div class="relative w-full h-full bg-gradient-to-br from-slate-50 to-slate-200">
+    <div class="relative w-full h-full bg-gradient-to-br from-slate-50 to-slate-200 overflow-hidden antialiased">
         
-        <!-- 1. Top Controls (Schwebend oben Mitte) -->
-        <div class="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex gap-4 pointer-events-auto">
-            <!-- Model Select -->
-            <div class="relative group">
-                <select v-model="selectedModelId" 
-                    class="appearance-none glass-panel pl-5 pr-10 py-2.5 rounded-full text-sm font-semibold text-text-main cursor-pointer hover:bg-white transition-all focus:ring-2 focus:ring-primary/50 outline-none">
-                    <option v-for="model in availableModels" :key="model.id" :value="model.id">{{ model.name }}</option>
-                </select>
-                <ChevronDown class="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-primary transition-colors"/>
-            </div>
+        <div class="absolute top-6 left-0 w-full z-30 flex justify-center gap-4 pointer-events-none">
+            <div class="flex gap-4 pointer-events-auto">
+                <div class="relative group">
+                    <select v-model="selectedModelId" 
+                        class="appearance-none bg-white/80 backdrop-blur-xl pl-6 pr-12 py-3 rounded-full text-sm font-bold text-slate-700 shadow-sm border border-white/50 cursor-pointer hover:bg-white transition-all focus:ring-2 focus:ring-blue-500/30 outline-none">
+                        <option v-for="model in availableModels" :key="model.id" :value="model.id">
+                            {{ model.name }}
+                        </option>
+                    </select>
+                    <ChevronDown class="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-blue-500 transition-colors"/>
+                </div>
 
-            <!-- Size Select -->
-            <div class="relative group">
-                <select v-model="selectedSizeId" 
-                    class="appearance-none glass-panel pl-5 pr-10 py-2.5 rounded-full text-sm font-semibold text-text-main cursor-pointer hover:bg-white transition-all focus:ring-2 focus:ring-primary/50 outline-none">
-                    <option v-for="size in availableSizes" :key="size.id" :value="size.id">
-                        {{ size.label }} {{ size.popular ? '★' : '' }}
-                    </option>
-                </select>
-                <ChevronDown class="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-primary transition-colors"/>
-            </div>
-        </div>
-
-        <!-- 2. Layer Selector (Links Schwebend) -->
-        <div ref="layerSelectorContainerRef" class="absolute left-6 top-6 bottom-24 z-30 pointer-events-none flex flex-col justify-center">
-            <div class="glass-panel p-4 rounded-2xl pointer-events-auto max-h-full overflow-y-auto min-w-[200px]">
-                <h3 class="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-4 px-1">Komponenten</h3>
-                <LayerSelector 
-                    :layers="layers" 
-                    :selected-layer="selectedLayer" 
-                    @select-layer="selectLayer"
-                    @highlight-layer="highlightArea" 
-                />
+                <div class="relative group">
+                    <select v-model="selectedSizeId" 
+                        class="appearance-none bg-white/80 backdrop-blur-xl pl-6 pr-12 py-3 rounded-full text-sm font-bold text-slate-700 shadow-sm border border-white/50 cursor-pointer hover:bg-white transition-all focus:ring-2 focus:ring-blue-500/30 outline-none">
+                        <option v-for="size in availableSizes" :key="size.id" :value="size.id">
+                            {{ size.label }} {{ size.popular ? '★' : '' }}
+                        </option>
+                    </select>
+                    <ChevronDown class="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-blue-500 transition-colors"/>
+                </div>
             </div>
         </div>
 
-        <!-- 3. Color Picker (Rechts Schwebend) -->
-        <!-- Positioniert auf Höhe der Mitte, aber lässt Platz unten für den Configurator Button -->
+       <div ref="layerSelectorContainerRef" class="absolute left-6 top-1/2 -translate-y-1/2 z-30 pointer-events-none flex flex-col justify-center">
+            
+            <!-- 
+               w-64: Feste Breite von ca. 250px
+               max-h-[70vh]: Damit es auf kleinen Screens nicht überläuft
+            -->
+            <div class="w-64 bg-white/70 backdrop-blur-xl p-3 rounded-2xl shadow-xl border border-white/60 pointer-events-auto max-h-[70vh] flex flex-col">
+                
+                <!-- Kleiner Header -->
+                <div class="px-2 pb-2 mb-2 border-b border-slate-200/50 flex justify-between items-center">
+                    <h3 class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">
+                        Komponenten
+                    </h3>
+                    <span class="text-[10px] font-bold text-slate-300 bg-slate-100 px-1.5 py-0.5 rounded text-xs">
+                        {{ layers.length }}
+                    </span>
+                </div>
+
+                <!-- Scrollbare Liste -->
+                <div class="overflow-y-auto custom-scrollbar pr-1">
+                    <LayerSelector 
+                        :layers="layers" 
+                        :selected-layer="selectedLayer" 
+                        @select-layer="selectLayer"
+                        @highlight-layer="highlightArea" 
+                    />
+                </div>
+            </div>
+        </div>
         <transition 
-            enter-active-class="transition-all duration-300 cubic-bezier(0.34, 1.56, 0.64, 1)" 
-            enter-from-class="opacity-0 translate-x-10 scale-95"
+            enter-active-class="transition-all duration-400 cubic-bezier(0.34, 1.56, 0.64, 1)" 
+            enter-from-class="opacity-0 translate-x-12 scale-95"
             enter-to-class="opacity-100 translate-x-0 scale-100" 
-            leave-active-class="transition-all duration-200 ease-in"
+            leave-active-class="transition-all duration-300 ease-in"
             leave-from-class="opacity-100 translate-x-0 scale-100" 
-            leave-to-class="opacity-0 translate-x-10 scale-95"
+            leave-to-class="opacity-0 translate-x-12 scale-95"
         >
             <div v-if="selectedLayer" class="absolute right-6 top-1/2 -translate-y-1/2 z-30 pointer-events-auto">
-                <div class="glass-panel p-5 rounded-3xl min-w-[280px]">
-                    <div class="flex justify-between items-center mb-4 border-b border-black/5 pb-3">
+                <div class="bg-white/80 backdrop-blur-xl p-6 rounded-3xl shadow-2xl border border-white/60 min-w-[300px]">
+                    <div class="flex justify-between items-start mb-6 border-b border-slate-200/60 pb-4">
                         <div>
-                            <span class="text-[10px] font-bold text-text-muted uppercase tracking-wider block">Bearbeiten</span>
-                            <h2 class="text-lg font-bold text-text-main">{{ selectedLayer.displayName }}</h2>
+                            <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest block mb-1">
+                                Bearbeiten
+                            </span>
+                            <h2 class="text-xl font-bold text-slate-800 leading-none">
+                                {{ selectedLayer.displayName }}
+                            </h2>
                         </div>
-                        <button @click="resetSelection" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-black/5 text-text-muted hover:text-red-500 transition-colors">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        <button @click="resetSelection" class="p-1.5 rounded-full hover:bg-slate-200/50 text-slate-400 hover:text-red-500 transition-colors">
+                            <X class="w-5 h-5" />
                         </button>
                     </div>
 
-                    <ColorPicker ref="colorPickerRef" :layer="selectedLayer" @apply-color="applyColor" />
+                    <ColorPicker 
+                        ref="colorPickerRef" 
+                        :layer="selectedLayer" 
+                        @apply-color="applyColor" 
+                    />
                 </div>
             </div>
         </transition>
 
-        <!-- 4. 3D Canvas -->
-        <div ref="canvasRef" class="w-full h-full cursor-grab active:cursor-grabbing touch-none"></div>
+        <transition 
+            enter-active-class="transition-opacity duration-300"
+            enter-from-class="opacity-0"
+            enter-to-class="opacity-100"
+            leave-active-class="transition-opacity duration-700 ease-in-out"
+            leave-from-class="opacity-100"
+            leave-to-class="opacity-0"
+        >
+            <div v-if="isLoading" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-50/80 backdrop-blur-md">
+                <div class="bg-white p-6 rounded-2xl shadow-xl flex flex-col items-center gap-4 border border-white/50">
+                    <Loader2 class="w-10 h-10 text-blue-500 animate-spin" />
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-widest animate-pulse">
+                        Lade Modell...
+                    </span>
+                </div>
+            </div>
+        </transition>
+
+        <div ref="canvasRef" class="w-full h-full cursor-grab active:cursor-grabbing touch-none outline-none"></div>
     </div>
 </template>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 2px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+.backdrop-blur-xl, .backdrop-blur-md {
+    transform: translateZ(0);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+</style>

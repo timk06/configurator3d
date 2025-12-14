@@ -77,7 +77,7 @@ export function createModelLoader(sceneManager) {
 
         sceneManager.setModel(model);
         normalizeModelSize(model, 2.5);
-
+        sceneManager.fitCameraToModel(model, 1.8);
         return extractedLayers;
     }
 
