@@ -2,6 +2,7 @@
 import Header from './components/ui/Header.vue';
 import Editor from './views/EditorView.vue';
 import Configurator from './components/ui/Configurator.vue';
+import CheckoutPanel from './components/ui/CheckoutPanel.vue';
 
 </script>
 
@@ -17,6 +18,7 @@ import Configurator from './components/ui/Configurator.vue';
       
       <!-- Der Configurator liegt als Overlay "darüber" (z-50), aber der Button ist unten rechts -->
       <Configurator />
+      <CheckoutPanel/>
     </main>
   </div>
 </template>

@@ -7,6 +7,7 @@ import { createModelLoader } from '@/lib/ModelLoader';
 import { productConfig } from '@/config/productConfig';
 import LayerSelector from '@/components/ui/LayerSelector.vue';
 import ColorPicker from '@/components/ui/ColorPicker.vue';
+import DesignGallery from '@/components/ui/DesignGallery.vue';
 
 import { ChevronDown, Loader2, X } from 'lucide-vue-next';
 const canvasRef = ref(null);
@@ -157,6 +158,10 @@ onUnmounted(() => {
     
 <template>
     <div class="relative w-full h-full bg-gradient-to-br from-slate-50 to-slate-200 overflow-hidden antialiased">
+         <!-- Design Gallery -->
+        <DesignGallery />
+        
+        <div class="absolute top-6 left-0 w-full z-30 flex justify-center gap-4 pointer-events-none">
         
         <div class="absolute top-6 left-0 w-full z-30 flex justify-center gap-4 pointer-events-none">
             <div class="flex gap-4 pointer-events-auto">
@@ -180,6 +185,7 @@ onUnmounted(() => {
                     <ChevronDown class="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-blue-500 transition-colors"/>
                 </div>
             </div>
+        </div>
         </div>
 
        <div ref="layerSelectorContainerRef" class="absolute left-6 top-1/2 -translate-y-1/2 z-30 pointer-events-none flex flex-col justify-center">
