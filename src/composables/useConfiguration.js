@@ -14,28 +14,20 @@ const selectedFinishId = ref(productConfig.defaults.finishId);
 // Sockel
 const selectedBaseId = ref(productConfig.defaults.baseId);
 
-// Druck-Optionen
-const selectedPrintQualityId = ref(productConfig.defaults.printQualityId);
-const selectedInfillDensityId = ref(productConfig.defaults.infillDensityId);
-const selectedSupportRemovalId = ref(productConfig.defaults.supportRemovalId);
-
-// Farb-Palette
-const selectedColorPaletteId = ref(productConfig.defaults.colorPaletteId);
-
 // Verpackung & Versand
 const selectedPackagingId = ref(productConfig.defaults.packagingId);
 const selectedShippingId = ref(productConfig.defaults.shippingId);
 
-// Personalisierung
-const personalization = ref([]);
+// Sockel-Text (für Gravur)
+const baseText = ref('');
 
 export function useConfiguration() {
   // Computed: Aktuelle Objekte
-  const currentModel = computed(() => 
+  const currentModel = computed(() =>
     productConfig.models.find(m => m.id === selectedModelId.value)
   );
-  
-  const currentSize = computed(() => 
+
+  const currentSize = computed(() =>
     productConfig.sizes.find(s => s.id === selectedSizeId.value)
   );
 
@@ -49,22 +41,6 @@ export function useConfiguration() {
 
   const currentBase = computed(() =>
     productConfig.bases.find(b => b.id === selectedBaseId.value)
-  );
-
-  const currentPrintQuality = computed(() =>
-    productConfig.printQuality.find(q => q.id === selectedPrintQualityId.value)
-  );
-
-  const currentInfillDensity = computed(() =>
-    productConfig.infillDensity.find(i => i.id === selectedInfillDensityId.value)
-  );
-
-  const currentSupportRemoval = computed(() =>
-    productConfig.supportRemoval.find(s => s.id === selectedSupportRemovalId.value)
-  );
-
-  const currentColorPalette = computed(() =>
-    productConfig.colorPalettes[selectedColorPaletteId.value]
   );
 
   const currentPackaging = computed(() =>
@@ -82,14 +58,9 @@ export function useConfiguration() {
     materialId: selectedMaterialId.value,
     finishId: selectedFinishId.value,
     baseId: selectedBaseId.value,
-    printQualityId: selectedPrintQualityId.value,
-    infillDensityId: selectedInfillDensityId.value,
-    supportRemovalId: selectedSupportRemovalId.value,
     packagingId: selectedPackagingId.value,
     shippingId: selectedShippingId.value,
-    colorPaletteId: selectedColorPaletteId.value,
     quantity: quantity.value,
-    personalization: personalization.value,
   }));
 
   // Funktion: Komplette Konfiguration als Objekt
@@ -101,13 +72,9 @@ export function useConfiguration() {
       materialId: selectedMaterialId.value,
       finishId: selectedFinishId.value,
       baseId: selectedBaseId.value,
-      printQualityId: selectedPrintQualityId.value,
-      infillDensityId: selectedInfillDensityId.value,
-      supportRemovalId: selectedSupportRemovalId.value,
-      colorPaletteId: selectedColorPaletteId.value,
       packagingId: selectedPackagingId.value,
       shippingId: selectedShippingId.value,
-      personalization: personalization.value,
+      baseText: baseText.value,
     };
   }
 
@@ -119,13 +86,9 @@ export function useConfiguration() {
     selectedMaterialId.value = config.materialId || productConfig.defaults.materialId;
     selectedFinishId.value = config.finishId || productConfig.defaults.finishId;
     selectedBaseId.value = config.baseId || productConfig.defaults.baseId;
-    selectedPrintQualityId.value = config.printQualityId || productConfig.defaults.printQualityId;
-    selectedInfillDensityId.value = config.infillDensityId || productConfig.defaults.infillDensityId;
-    selectedSupportRemovalId.value = config.supportRemovalId || productConfig.defaults.supportRemovalId;
-    selectedColorPaletteId.value = config.colorPaletteId || productConfig.defaults.colorPaletteId;
     selectedPackagingId.value = config.packagingId || productConfig.defaults.packagingId;
     selectedShippingId.value = config.shippingId || productConfig.defaults.shippingId;
-    personalization.value = config.personalization || [];
+    baseText.value = config.baseText || '';
   }
 
   return {
@@ -136,13 +99,9 @@ export function useConfiguration() {
     selectedMaterialId,
     selectedFinishId,
     selectedBaseId,
-    selectedPrintQualityId,
-    selectedInfillDensityId,
-    selectedSupportRemovalId,
-    selectedColorPaletteId,
     selectedPackagingId,
     selectedShippingId,
-    personalization,
+    baseText,
 
     // Objekte (computed)
     currentModel,
@@ -150,10 +109,6 @@ export function useConfiguration() {
     currentMaterial,
     currentFinish,
     currentBase,
-    currentPrintQuality,
-    currentInfillDensity,
-    currentSupportRemoval,
-    currentColorPalette,
     currentPackaging,
     currentShipping,
 
@@ -170,10 +125,6 @@ export function useConfiguration() {
     availableMaterials: productConfig.materials,
     availableFinishes: productConfig.finishes,
     availableBases: productConfig.bases,
-    availablePrintQualities: productConfig.printQuality,
-    availableInfillDensities: productConfig.infillDensity,
-    availableSupportRemovals: productConfig.supportRemoval,
-    availableColorPalettes: productConfig.colorPalettes,
     availablePackaging: productConfig.packaging,
     availableShipping: productConfig.shipping,
   };

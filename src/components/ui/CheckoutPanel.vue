@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useConfiguration } from '@/composables/useConfiguration';
 import { useCustomer } from '@/composables/useCustomer';
 import { useSaveConfiguration } from '@/composables/useSaveConfiguration';
@@ -7,10 +7,15 @@ import { productConfig } from '@/config/productConfig';
 import { Settings, X, Minus, Plus, ShoppingBag, Check, Save, User, Mail, Phone } from 'lucide-vue-next';
 
 const { 
-  selectedSizeId,
   quantity,
   currentModel,
-  pricing,
+  currentSize,
+  currentMaterial,
+  currentFinish,
+  currentBase,
+  currentPackaging,
+  currentShipping,
+  selectedBaseId,
 } = useConfiguration();
 
 const { currentCustomer, login, isLoggedIn } = useCustomer();
@@ -29,6 +34,27 @@ const loginForm = ref({
 });
 
 const loginError = ref('');
+
+const basePrice = computed(() => currentSize.value?.basePrice || 0);
+const materialMultiplier = computed(() => currentMaterial.value?.priceModifier || 1);
+const baseWithMaterial = computed(() => basePrice.value * materialMultiplier.value);
+const finishPrice = computed(() => currentFinish.value?.price || 0);
+const baseAddonPrice = computed(() => currentBase.value?.price || 0);
+const packagingPrice = computed(() => currentPackaging.value?.price || 0);
+const shippingPrice = computed(() => currentShipping.value?.price || 0);
+const perItemPrice = computed(() => (
+  baseWithMaterial.value + finishPrice.value + baseAddonPrice.value + packagingPrice.value
+));
+const discountRate = computed(() => {
+  const quantityValue = quantity.value || 1;
+  const discount = productConfig.quantityDiscounts
+    .filter(d => d.quantity <= quantityValue)
+    .sort((a, b) => b.quantity - a.quantity)[0];
+  return discount?.discount || 0;
+});
+const discountAmount = computed(() => perItemPrice.value * discountRate.value);
+const subtotal = computed(() => (perItemPrice.value - discountAmount.value) * quantity.value);
+const total = computed(() => subtotal.value + shippingPrice.value);
 
 function togglePanel() {
   isOpen.value = !isOpen.value;
@@ -111,7 +137,7 @@ async function confirmSaveDraft() {
           
           <div class="flex flex-col items-start mr-2">
             <span class="text-[10px] uppercase tracking-wider text-gray-400 font-bold leading-none">Gesamt</span>
-            <span class="text-lg font-bold leading-none">{{ pricing.total.toFixed(2) }}€</span>
+            <span class="text-lg font-bold leading-none">{{ total.toFixed(2) }}EUR</span>
           </div>
 
           <div class="w-px h-8 bg-white/20"></div>
@@ -225,30 +251,28 @@ async function confirmSaveDraft() {
 
           <div class="h-px bg-gray-100 w-full"></div>
 
-          <!-- Größenwahl -->
+          <!-- Sockel-Auswahl (nur Kauf) -->
           <div>
-            <label class="block text-xs font-bold text-text-muted uppercase tracking-wider mb-4">Größe Wählen</label>
+            <label class="block text-xs font-bold text-text-muted uppercase tracking-wider mb-4">Sockel</label>
             <div class="grid gap-3">
-              <div v-for="size in productConfig.sizes" :key="size.id" @click="selectedSizeId = size.id" 
+              <div v-for="base in productConfig.bases" :key="base.id" @click="selectedBaseId = base.id"
                 :class="[
                     'relative p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between group',
-                    selectedSizeId === size.id ? 'border-primary bg-primary/5' : 'border-surface hover:border-gray-200 bg-white'
+                    selectedBaseId === base.id ? 'border-primary bg-primary/5' : 'border-surface hover:border-gray-200 bg-white'
                 ]">
-                
                 <div class="flex items-center gap-3">
                     <div :class="[
                         'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
-                        selectedSizeId === size.id ? 'border-primary bg-primary text-white' : 'border-gray-300'
+                        selectedBaseId === base.id ? 'border-primary bg-primary text-white' : 'border-gray-300'
                     ]">
-                        <div v-if="selectedSizeId === size.id" class="w-2 h-2 bg-white rounded-full"></div>
+                        <div v-if="selectedBaseId === base.id" class="w-2 h-2 bg-white rounded-full"></div>
                     </div>
                     <div>
-                        <p class="font-bold text-text-main">{{ size.label }}</p>
-                        <p class="text-xs text-text-muted">Höhe: {{ size.heightCm }}cm</p>
+                        <p class="font-bold text-text-main">{{ base.name }}</p>
+                        <p class="text-xs text-text-muted">{{ base.description }}</p>
                     </div>
                 </div>
-                
-                <span class="font-bold text-text-main">{{ size.basePrice.toFixed(2) }}€</span>
+                <span class="font-bold text-text-main">{{ base.price.toFixed(2) }}EUR</span>
               </div>
             </div>
           </div>
@@ -282,16 +306,36 @@ async function confirmSaveDraft() {
         <div class="p-6 bg-surface border-t border-gray-100">
             <div class="space-y-3 mb-6">
                 <div class="flex justify-between text-sm text-text-muted">
-                    <span>Zwischensumme</span>
-                    <span>{{ (pricing.basePrice * quantity).toFixed(2) }}€</span>
+                    <span>Basis inkl. Material ({{ currentSize?.label || 'Groesse' }})</span>
+                    <span>{{ baseWithMaterial.toFixed(2) }}EUR</span>
                 </div>
-                <div v-if="pricing.discount > 0" class="flex justify-between text-sm text-green-600 font-medium">
+                <div class="flex justify-between text-sm text-text-muted">
+                    <span>Finish ({{ currentFinish?.name || 'Natur' }})</span>
+                    <span>{{ finishPrice.toFixed(2) }}EUR</span>
+                </div>
+                <div class="flex justify-between text-sm text-text-muted">
+                    <span>Sockel ({{ currentBase?.name || 'Ohne' }})</span>
+                    <span>{{ baseAddonPrice.toFixed(2) }}EUR</span>
+                </div>
+                <div class="flex justify-between text-sm text-text-muted">
+                    <span>Verpackung ({{ currentPackaging?.name || 'Standard' }})</span>
+                    <span>{{ packagingPrice.toFixed(2) }}EUR</span>
+                </div>
+                <div class="flex justify-between text-sm text-text-muted">
+                    <span>Zwischensumme</span>
+                    <span>{{ subtotal.toFixed(2) }}EUR</span>
+                </div>
+                <div v-if="discountAmount > 0" class="flex justify-between text-sm text-green-600 font-medium">
                     <span>Rabatt</span>
-                    <span>-{{ pricing.discount.toFixed(2) }}€</span>
+                    <span>-{{ (discountAmount * quantity).toFixed(2) }}EUR</span>
+                </div>
+                <div class="flex justify-between text-sm text-text-muted">
+                    <span>Versand ({{ currentShipping?.name || 'Standard' }})</span>
+                    <span>{{ shippingPrice.toFixed(2) }}EUR</span>
                 </div>
                 <div class="flex justify-between items-end pt-3 border-t border-gray-200">
                     <span class="font-bold text-text-main">Gesamtsumme</span>
-                    <span class="text-2xl font-bold text-primary">{{ pricing.total.toFixed(2) }}€</span>
+                    <span class="text-2xl font-bold text-primary">{{ total.toFixed(2) }}EUR</span>
                 </div>
             </div>
 

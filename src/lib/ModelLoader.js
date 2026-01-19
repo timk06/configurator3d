@@ -1,5 +1,6 @@
 // lib/ModelLoader.js
 import * as THREE from 'three';
+import { getMeshDisplayName, productConfig } from '@/config/productConfig';
 
 export function createModelLoader(sceneManager) {
     let baseScale = 1;
@@ -65,9 +66,12 @@ export function createModelLoader(sceneManager) {
                     child.material.emissiveIntensity = 0;
                 }
 
+                // Debug: Zeige Material-Typ
+                console.log(`Mesh: "${child.name}", Material: ${child.material.type}, isMeshStandardMaterial: ${child.material.isMeshStandardMaterial}`);
+
                 extractedLayers.push({
                     name: child.name,
-                    displayName: child.name.replace(/_/g, ' '),
+                    displayName: getMeshDisplayName(child.name, modelConfig.id),
                     meshRef: child,
                     visible: child.visible,
                     currentColor: '#' + (child.material.color ? child.material.color.getHexString() : 'ffffff')
@@ -81,6 +85,81 @@ export function createModelLoader(sceneManager) {
         return extractedLayers;
     }
 
+    // Hilfsfunktion: Bestimmt die Finish-Kategorie eines Meshes
+    function getMeshFinishCategory(meshName, displayName) {
+        const categories = productConfig.meshFinishCategories;
+
+        // Prüfe feste Kategorien (skin, hair, eyes) - diese ignorieren das gewählte Finish
+        for (const [catName, catData] of Object.entries(categories)) {
+            if (catData.meshNames) {
+                for (const name of catData.meshNames) {
+                    if (meshName.includes(name) || displayName.includes(name)) {
+                        return { category: catName, fixed: true, props: catData.materialProps };
+                    }
+                }
+            }
+        }
+
+        // Prüfe variable Kategorien (clothing, footwear, equipment) - diese bekommen das gewählte Finish
+        for (const [catName, meshNames] of Object.entries(categories)) {
+            if (Array.isArray(meshNames)) {
+                for (const name of meshNames) {
+                    if (meshName.includes(name) || displayName.includes(name)) {
+                        return { category: catName, fixed: false };
+                    }
+                }
+            }
+        }
+
+        // Default: Bekommt gewähltes Finish
+        return { category: 'default', fixed: false };
+    }
+
+    function applyFinish(finishConfig, modelId) {
+        const model = sceneManager.getCurrentModel();
+        if (!model || !finishConfig?.materialProps) return;
+
+        model.traverse((child) => {
+            if (child.isMesh && child.material) {
+                const oldMat = child.material;
+                const displayName = getMeshDisplayName(child.name, modelId);
+
+                // Konvertiere zu MeshStandardMaterial falls nötig (FBX lädt oft als MeshPhongMaterial)
+                if (!oldMat.isMeshStandardMaterial) {
+                    const newMat = new THREE.MeshStandardMaterial({
+                        color: oldMat.color ? oldMat.color.clone() : new THREE.Color(0xffffff),
+                        map: oldMat.map || null,
+                        normalMap: oldMat.normalMap || null,
+                        emissive: oldMat.emissive ? oldMat.emissive.clone() : new THREE.Color(0x000000),
+                        emissiveIntensity: oldMat.emissiveIntensity || 0,
+                        transparent: oldMat.transparent,
+                        opacity: oldMat.opacity,
+                        side: oldMat.side,
+                    });
+                    child.material = newMat;
+                }
+
+                // Bestimme die Kategorie des Meshes
+                const finishCategory = getMeshFinishCategory(child.name, displayName);
+
+                let appliedProps;
+                if (finishCategory.fixed) {
+                    // Feste Werte für Haut, Haare, Augen
+                    appliedProps = finishCategory.props;
+                } else {
+                    // Gewähltes Finish für Kleidung, Schuhe, Ausrüstung
+                    appliedProps = finishConfig.materialProps;
+                }
+
+                child.material.metalness = appliedProps.metalness;
+                child.material.roughness = appliedProps.roughness;
+                child.material.needsUpdate = true;
+            }
+        });
+
+        console.log(`Finish applied: ${finishConfig.name}`);
+    }
+
     function getOriginalColors() {
         return originalColors;
     }
@@ -92,6 +171,7 @@ export function createModelLoader(sceneManager) {
     return {
         loadModel,
         applySize,
+        applyFinish,
         getOriginalColors,
         getBaseScale
     };

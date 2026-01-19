@@ -1,24 +1,22 @@
 /**
  * Product Configuration
  * Zentrale Konfiguration für den 3D-Figurenkonfigurator
+ *
+ * KUNDENFREUNDLICHE VERSION - nur relevante Optionen für Endkunden
  */
 
 export const productConfig = {
   /**
    * VERFÜGBARE MODELLE / FIGURTYPEN
    */
- models: [
+  models: [
     {
       id: 'soldier',
       name: 'Vanguard Soldier',
       description: 'Moderner Soldat mit Rüstung und Helm',
       filePath: '/src/assets/models/Soldier.fbx',
       basePrice: 29.99,
-      dimensions: {
-        height: 18,
-        width: 8,
-        depth: 6
-      }
+      dimensions: { height: 18, width: 8, depth: 6 }
     },
     {
       id: 'footballer',
@@ -26,11 +24,7 @@ export const productConfig = {
       description: 'Dynamischer Fußballspieler in Trikot-Garnitur',
       filePath: '/src/assets/models/Footballer.fbx',
       basePrice: 29.99,
-      dimensions: {
-        height: 18,
-        width: 7,
-        depth: 5
-      }
+      dimensions: { height: 18, width: 7, depth: 5 }
     },
     {
       id: 'archer',
@@ -38,11 +32,7 @@ export const productConfig = {
       description: 'Präziser Bogenschütze',
       filePath: '/src/assets/models/Archer.fbx',
       basePrice: 29.99,
-      dimensions: {
-        height: 18,
-        width: 8,
-        depth: 6
-      }
+      dimensions: { height: 18, width: 8, depth: 6 }
     },
     {
       id: 'ganfaul',
@@ -50,11 +40,7 @@ export const productConfig = {
       description: 'Mächtiger Zauberer',
       filePath: '/src/assets/models/Ganfaul.fbx',
       basePrice: 34.99,
-      dimensions: {
-        height: 19,
-        width: 9,
-        depth: 7
-      }
+      dimensions: { height: 19, width: 9, depth: 7 }
     },
     {
       id: 'car',
@@ -62,11 +48,7 @@ export const productConfig = {
       description: 'High-Performance Fahrzeug',
       filePath: '/src/assets/models/car.glb',
       basePrice: 49.99,
-      dimensions: {
-        height: 5,
-        width: 10,
-        depth: 20
-      }
+      dimensions: { height: 5, width: 10, depth: 20 }
     }
   ],
 
@@ -75,156 +57,96 @@ export const productConfig = {
    */
   sizes: [
     {
-      id: 'xs',
-      label: '10 cm',
-      heightCm: 10,
-      scaleFactor: 0.556, // 10/18 (basierend auf Soldier Standard-Höhe)
-      basePrice: 19.99,
-      popular: false
-    },
-    {
       id: 'sm',
-      label: '15 cm',
-      heightCm: 15,
-      scaleFactor: 0.833,
+      label: '12 cm',
+      heightCm: 12,
+      scaleFactor: 0.667,
       basePrice: 24.99,
-      popular: true
+      popular: false,
+      description: 'Kompakt - ideal für den Schreibtisch'
     },
     {
       id: 'md',
-      label: '20 cm',
-      heightCm: 20,
-      scaleFactor: 1.111,
-      basePrice: 32.99,
-      popular: false
+      label: '18 cm',
+      heightCm: 18,
+      scaleFactor: 1.0,
+      basePrice: 34.99,
+      popular: true,
+      recommended: true,
+      description: 'Standard - beste Preis-Leistung'
     },
     {
       id: 'lg',
-      label: '30 cm',
-      heightCm: 30,
-      scaleFactor: 1.667,
+      label: '25 cm',
+      heightCm: 25,
+      scaleFactor: 1.389,
       basePrice: 49.99,
-      popular: true
+      popular: true,
+      description: 'Groß - beeindruckendes Sammlerstück'
     },
     {
       id: 'xl',
-      label: '40 cm',
-      heightCm: 40,
-      scaleFactor: 2.222,
+      label: '35 cm',
+      heightCm: 35,
+      scaleFactor: 1.944,
       basePrice: 79.99,
-      popular: false
+      popular: false,
+      description: 'Premium - maximale Detaildarstellung'
     }
   ],
 
   /**
-   * FARB-PALETTEN (Tiers)
-   */
-  colorPalettes: {
-    basic: {
-      id: 'basic',
-      name: 'Basic-Farben',
-      description: 'Standard-Farbpalette',
-      pricePerLayer: 0, // Kostenlos
-      colors: [
-        { hex: '#000000', name: 'Schwarz' },
-        { hex: '#FFFFFF', name: 'Weiß' },
-        { hex: '#FF0000', name: 'Rot' },
-        { hex: '#0000FF', name: 'Blau' },
-        { hex: '#00FF00', name: 'Grün' },
-        { hex: '#FFFF00', name: 'Gelb' },
-        { hex: '#808080', name: 'Grau' }
-      ]
-    },
-    premium: {
-      id: 'premium',
-      name: 'Premium-Farben',
-      description: 'Erweiterte Farbpalette mit Metallic-Effekten',
-      pricePerLayer: 2.99,
-      colors: [
-        { hex: '#FFD700', name: 'Gold' },
-        { hex: '#C0C0C0', name: 'Silber' },
-        { hex: '#CD7F32', name: 'Bronze' },
-        { hex: '#E91E63', name: 'Pink' },
-        { hex: '#9C27B0', name: 'Lila' },
-        { hex: '#00BCD4', name: 'Cyan' },
-        { hex: '#FF9800', name: 'Orange' },
-        { hex: '#795548', name: 'Braun' }
-      ]
-    },
-    special: {
-      id: 'special',
-      name: 'Special-Farben',
-      description: 'Leuchtend, Neon, Glitter-Effekte',
-      pricePerLayer: 4.99,
-      colors: [
-        { hex: '#00FF00', name: 'Neon Grün', effect: 'glow' },
-        { hex: '#FF00FF', name: 'Neon Pink', effect: 'glow' },
-        { hex: '#00FFFF', name: 'Neon Cyan', effect: 'glow' },
-        { hex: '#FFD700', name: 'Glitter Gold', effect: 'sparkle' },
-        { hex: '#C0C0C0', name: 'Glitter Silber', effect: 'sparkle' },
-        { hex: '#FF1493', name: 'Glitter Pink', effect: 'sparkle' }
-      ]
-    }
-  },
-
-  /**
-   * MATERIAL-OPTIONEN
+   * MATERIAL-OPTIONEN (vereinfacht für Kunden)
    */
   materials: [
     {
-      id: 'pla',
-      name: 'PLA (Standard)',
-      description: 'Umweltfreundlich, Standard-Qualität',
-      priceModifier: 1.0, // Multiplikator
-      quality: 'standard',
+      id: 'standard',
+      name: 'Standard',
+      description: 'Hochwertiger Kunststoff, langlebig und farbecht',
+      priceModifier: 1.0,
       recommended: true
     },
     {
-      id: 'abs',
-      name: 'ABS (Robust)',
-      description: 'Widerstandsfähiger, hitzebeständig',
-      priceModifier: 1.3,
-      quality: 'high'
-    },
-    {
-      id: 'petg',
-      name: 'PETG (Premium)',
-      description: 'Sehr robust, lebensmittelecht',
-      priceModifier: 1.5,
-      quality: 'premium'
-    },
-    {
-      id: 'resin',
-      name: 'Resin (Ultra Detail)',
-      description: 'Höchste Detailgenauigkeit',
-      priceModifier: 2.0,
-      quality: 'ultra',
-      minSize: 'xs', // Nur für kleine Größen empfohlen
-      maxSize: 'md'
+      id: 'premium',
+      name: 'Premium Resin',
+      description: 'Ultra-feine Details, glatte Oberfläche, Sammlerqualität',
+      priceModifier: 1.8
     }
   ],
 
   /**
    * OBERFLÄCHEN-FINISH
+   * materialProps werden auf das 3D-Modell angewendet (Three.js MeshStandardMaterial)
    */
   finishes: [
     {
-      id: 'matte',
-      name: 'Matt',
-      description: 'Matte Oberfläche, keine Reflexionen',
-      price: 0
+      id: 'natural',
+      name: 'Natur',
+      description: 'Originale Farben, natürlicher Look',
+      price: 0,
+      materialProps: { metalness: 0.05, roughness: 0.6 }
+    },
+    {
+      id: 'satin',
+      name: 'Seidenmatt',
+      description: 'Eleganter, dezenter Glanz',
+      price: 4.99,
+      recommended: true,
+      materialProps: { metalness: 0.15, roughness: 0.4 }
     },
     {
       id: 'glossy',
-      name: 'Glänzend',
-      description: 'Hochglanz-Finish',
-      price: 4.99
+      name: 'Hochglanz',
+      description: 'Brillanter Glanz, polierte Optik',
+      price: 7.99,
+      materialProps: { metalness: 0.35, roughness: 0.1 }
     },
     {
-      id: 'textured',
-      name: 'Strukturiert',
-      description: 'Raue, realistische Textur',
-      price: 6.99
+      id: 'metallic',
+      name: 'Metallic',
+      description: 'Metallischer Schimmer, Premium-Look',
+      price: 12.99,
+      materialProps: { metalness: 0.8, roughness: 0.2 }
     }
   ],
 
@@ -234,162 +156,30 @@ export const productConfig = {
   bases: [
     {
       id: 'none',
-      name: 'Kein Sockel',
-      description: 'Figur ohne Base',
-      price: 0,
-      dimensions: null
-    },
-    {
-      id: 'round_small',
-      name: 'Runder Sockel (Klein)',
-      description: 'Ø 5cm, Höhe 0.5cm',
-      price: 3.99,
-      dimensions: { diameter: 5, height: 0.5 }
-    },
-    {
-      id: 'round_medium',
-      name: 'Runder Sockel (Mittel)',
-      description: 'Ø 8cm, Höhe 0.8cm',
-      price: 5.99,
-      dimensions: { diameter: 8, height: 0.8 }
-    },
-    {
-      id: 'square_small',
-      name: 'Quadratischer Sockel (Klein)',
-      description: '5x5cm, Höhe 0.5cm',
-      price: 4.99,
-      dimensions: { width: 5, depth: 5, height: 0.5 }
-    },
-    {
-      id: 'square_medium',
-      name: 'Quadratischer Sockel (Mittel)',
-      description: '8x8cm, Höhe 0.8cm',
-      price: 6.99,
-      dimensions: { width: 8, depth: 8, height: 0.8 }
-    }
-  ],
-
-  /**
-   * PERSONALISIERUNG
-   */
-  personalization: {
-    enabled: true,
-    options: [
-      {
-        id: 'base_text',
-        name: 'Text auf Sockel',
-        description: 'Gravierter Text auf dem Sockel',
-        price: 4.99,
-        maxCharacters: 20,
-        requiresBase: true
-      },
-      {
-        id: 'body_text',
-        name: 'Text auf Figur',
-        description: 'Geprägter Text direkt auf der Figur',
-        price: 7.99,
-        maxCharacters: 15,
-        positions: ['chest', 'back', 'arm']
-      }
-    ]
-  },
-
-  /**
-   * DRUCK-QUALITÄT
-   */
-  printQuality: [
-    {
-      id: 'draft',
-      name: 'Entwurf',
-      description: 'Schnell, grobe Details (0.3mm Layer)',
-      priceModifier: 0.8,
-      layerHeight: 0.3,
-      printTime: 'Kurz'
-    },
-    {
-      id: 'standard',
-      name: 'Standard',
-      description: 'Gute Balance (0.2mm Layer)',
-      priceModifier: 1.0,
-      layerHeight: 0.2,
-      printTime: 'Mittel',
-      recommended: true
-    },
-    {
-      id: 'high',
-      name: 'Hoch',
-      description: 'Feine Details (0.15mm Layer)',
-      priceModifier: 1.3,
-      layerHeight: 0.15,
-      printTime: 'Lang'
-    },
-    {
-      id: 'ultra',
-      name: 'Ultra',
-      description: 'Maximale Details (0.1mm Layer)',
-      priceModifier: 1.8,
-      layerHeight: 0.1,
-      printTime: 'Sehr lang'
-    }
-  ],
-
-  /**
-   * INFILL-DICHTE (Füllung)
-   */
-  infillDensity: [
-    {
-      id: 'low',
-      name: 'Niedrig (15%)',
-      description: 'Leicht, hohl',
-      percentage: 15,
-      priceModifier: 0.85
-    },
-    {
-      id: 'medium',
-      name: 'Mittel (30%)',
-      description: 'Standard-Stabilität',
-      percentage: 30,
-      priceModifier: 1.0,
-      recommended: true
-    },
-    {
-      id: 'high',
-      name: 'Hoch (60%)',
-      description: 'Sehr robust',
-      percentage: 60,
-      priceModifier: 1.3
-    },
-    {
-      id: 'solid',
-      name: 'Vollständig (100%)',
-      description: 'Komplett massiv',
-      percentage: 100,
-      priceModifier: 1.7
-    }
-  ],
-
-  /**
-   * SUPPORT-ENTFERNUNG
-   */
-  supportRemoval: [
-    {
-      id: 'basic',
-      name: 'Basis (selbst entfernen)',
-      description: 'Stützstrukturen bleiben dran',
+      name: 'Ohne Sockel',
+      description: 'Figur steht frei',
       price: 0
     },
     {
-      id: 'standard',
-      name: 'Standard',
-      description: 'Professionelle Entfernung',
-      price: 8.99,
+      id: 'round',
+      name: 'Runder Sockel',
+      description: 'Eleganter runder Standfuß',
+      price: 5.99,
       recommended: true
     },
     {
-      id: 'premium',
-      name: 'Premium',
-      description: 'Perfekt geschliffen und poliert',
-      price: 19.99
+      id: 'square',
+      name: 'Quadratischer Sockel',
+      description: 'Klassischer quadratischer Standfuß',
+      price: 5.99
+    },
+    {
+      id: 'nameplate',
+      name: 'Sockel mit Gravur',
+      description: 'Personalisierte Namensplakette',
+      price: 12.99,
+      allowsText: true,
+      maxCharacters: 25
     }
   ],
 
@@ -399,33 +189,22 @@ export const productConfig = {
   packaging: [
     {
       id: 'standard',
-      name: 'Standard-Verpackung',
-      description: 'Sichere Luftpolsterfolie',
+      name: 'Sicher verpackt',
+      description: 'Stoßsichere Verpackung mit Schaumstoff',
       price: 0
     },
     {
-      id: 'gift_box',
-      name: 'Geschenkbox',
-      description: 'Premium-Box mit Sichtfenster',
-      price: 7.99
+      id: 'gift',
+      name: 'Geschenkverpackung',
+      description: 'Edle Box mit Sichtfenster',
+      price: 9.99
     },
     {
-      id: 'collector_case',
-      name: 'Sammler-Vitrine',
-      description: 'Acryl-Vitrine mit Sockel',
+      id: 'display',
+      name: 'Vitrine',
+      description: 'Transparente Acryl-Vitrine zum Ausstellen',
       price: 24.99
     }
-  ],
-
-  /**
-   * MENGENRABATT
-   */
-  quantityDiscounts: [
-    { quantity: 1, discount: 0 },
-    { quantity: 2, discount: 0.10 }, // 10% Rabatt
-    { quantity: 3, discount: 0.15 }, // 15% Rabatt
-    { quantity: 5, discount: 0.20 }, // 20% Rabatt
-    { quantity: 10, discount: 0.25 } // 25% Rabatt
   ],
 
   /**
@@ -434,93 +213,199 @@ export const productConfig = {
   shipping: [
     {
       id: 'standard',
-      name: 'Standard-Versand',
+      name: 'Standard',
       description: '5-7 Werktage',
       price: 4.99,
       duration: '5-7 Tage'
     },
     {
       id: 'express',
-      name: 'Express-Versand',
+      name: 'Express',
       description: '2-3 Werktage',
-      price: 12.99,
+      price: 9.99,
       duration: '2-3 Tage'
-    },
-    {
-      id: 'overnight',
-      name: 'Overnight',
-      description: '1 Werktag',
-      price: 24.99,
-      duration: '1 Tag'
     }
+  ],
+
+  /**
+   * MENGENRABATT
+   */
+  quantityDiscounts: [
+    { quantity: 1, discount: 0 },
+    { quantity: 2, discount: 0.10 },
+    { quantity: 3, discount: 0.15 },
+    { quantity: 5, discount: 0.20 }
   ],
 
   /**
    * DEFAULT-KONFIGURATION
    */
   defaults: {
-    modelId: 'soldier',
-    sizeId: 'sm',
-    materialId: 'pla',
-    finishId: 'matte',
-    baseId: 'round_small',
-    printQualityId: 'standard',
-    infillDensityId: 'medium',
-    supportRemovalId: 'standard',
+    modelId: 'footballer',
+    sizeId: 'md',
+    materialId: 'standard',
+    finishId: 'satin',
+    baseId: 'round',
     packagingId: 'standard',
     shippingId: 'standard',
-    quantity: 1,
-    colorPaletteId: 'basic'
+    quantity: 1
+  },
+
+  /**
+   * MESH-NAMEN MAPPING
+   * Übersetzt technische Mesh-Namen in benutzerfreundliche deutsche Namen
+   */
+  meshNameMappings: {
+    // Pattern-basierte Transformationen (entfernt Präfixe)
+    patterns: [
+      { match: '^Ch38\\s*(.+)$', replace: '$1' },
+      { match: '^Ch\\d+\\s*(.+)$', replace: '$1' },
+      { match: '^CH_\\d+_(.+)$', replace: '$1' },
+      { match: '^SK_(.+)$', replace: '$1' },
+      { match: '^Mesh_(.+)$', replace: '$1' },
+    ],
+    // Deutsche Übersetzungen
+    translations: {
+      // Kleidung
+      'Shorts': 'Hose',
+      'Short': 'Hose',
+      'Pants': 'Hose',
+      'Shirt': 'Trikot',
+      'Jersey': 'Trikot',
+      'Socks': 'Stutzen',
+      'Boots': 'Schuhe',
+      'Shoes': 'Schuhe',
+      'Gloves': 'Handschuhe',
+      'Belt': 'Gürtel',
+      'Cape': 'Umhang',
+      'Cloak': 'Mantel',
+      'Robe': 'Robe',
+      'Helmet': 'Helm',
+      'Armor': 'Rüstung',
+      'Hat': 'Hut',
+      // Körperteile
+      'Hair': 'Haare',
+      'Head': 'Kopf',
+      'Face': 'Gesicht',
+      'Body': 'Körper',
+      'Torso': 'Oberkörper',
+      'Skin': 'Haut',
+      'Arms': 'Arme',
+      'Arm': 'Arm',
+      'Legs': 'Beine',
+      'Leg': 'Bein',
+      'Hands': 'Hände',
+      'Hand': 'Hand',
+      'Feet': 'Füße',
+      'Foot': 'Fuß',
+      'Eyes': 'Augen',
+      'Eyelashes': 'Wimpern',
+      'Beard': 'Bart',
+      // Ausrüstung
+      'Weapon': 'Waffe',
+      'Sword': 'Schwert',
+      'Shield': 'Schild',
+      'Bow': 'Bogen',
+      'Arrow': 'Pfeil',
+      'Quiver': 'Köcher',
+      'Staff': 'Stab',
+      'Ball': 'Ball',
+    },
+    // Modell-spezifische Overrides
+    footballer: {
+      'Ch38 Eyelashes': 'Wimpern',
+      'Ball': 'Fußball',
+    },
+    soldier: {},
+    archer: {},
+    ganfaul: {
+      'Staff': 'Zauberstab',
+    },
+    car: {}
+  },
+
+  /**
+   * FINISH-KATEGORIEN
+   * Definiert welche Mesh-Typen welches Finish erhalten
+   * 'clothing' = Kleidung/Schuhe (bekommt Finish)
+   * 'skin' = Haut (immer natürlich, kein Metallic)
+   * 'hair' = Haare (eigene Werte)
+   * 'equipment' = Ausrüstung (bekommt Finish)
+   */
+  meshFinishCategories: {
+    // Kategorien mit festen Material-Werten (ignorieren Finish-Auswahl)
+    skin: {
+      meshNames: ['Body', 'Körper', 'Skin', 'Haut', 'Face', 'Gesicht', 'Head', 'Kopf', 'Arms', 'Arme', 'Legs', 'Beine', 'Hands', 'Hände', 'Feet', 'Füße'],
+      materialProps: { metalness: 0.1, roughness: 0.7 }  // Immer matt, hautähnlich
+    },
+    hair: {
+      meshNames: ['Hair', 'Haare', 'Beard', 'Bart', 'Eyelashes', 'Wimpern'],
+      materialProps: { metalness: 0.2, roughness: 0.5 }  // Leichter Glanz
+    },
+    eyes: {
+      meshNames: ['Eyes', 'Augen'],
+      materialProps: { metalness: 0.3, roughness: 0.1 }  // Glänzend
+    },
+    // Kategorien die das gewählte Finish erhalten
+    clothing: ['Shirt', 'Trikot', 'Shorts', 'Hose', 'Socks', 'Stutzen', 'Jersey', 'Pants', 'Robe', 'Cape', 'Umhang', 'Cloak', 'Mantel'],
+    footwear: ['Boots', 'Schuhe', 'Shoes'],
+    equipment: ['Helmet', 'Helm', 'Armor', 'Rüstung', 'Sword', 'Schwert', 'Shield', 'Schild', 'Bow', 'Bogen', 'Staff', 'Stab', 'Zauberstab', 'Weapon', 'Waffe', 'Ball', 'Fußball', 'Gloves', 'Handschuhe', 'Belt', 'Gürtel', 'Hat', 'Hut']
   }
 };
 
 /**
- * PREIS-BERECHNUNG
+ * MESH-NAMEN HELPER
+ */
+export function getMeshDisplayName(meshName, modelId) {
+  const mappings = productConfig.meshNameMappings;
+
+  // 1. Modell-spezifischer direkter Override (exakter Match)
+  if (modelId && mappings[modelId]?.[meshName]) {
+    return mappings[modelId][meshName];
+  }
+
+  // 2. Pattern-basierte Transformation anwenden
+  let processedName = meshName;
+  for (const pattern of mappings.patterns) {
+    const regex = new RegExp(pattern.match);
+    if (regex.test(processedName)) {
+      processedName = processedName.replace(regex, pattern.replace);
+      break;
+    }
+  }
+
+  // 3. Underscores durch Leerzeichen ersetzen
+  processedName = processedName.replace(/_/g, ' ').trim();
+
+  // 4. Deutsche Übersetzung anwenden (falls vorhanden)
+  if (mappings.translations[processedName]) {
+    return mappings.translations[processedName];
+  }
+
+  return processedName;
+}
+
+/**
+ * PREIS-BERECHNUNG (vereinfacht)
  */
 export function calculatePrice(configuration) {
-  const model = productConfig.models.find(m => m.id === configuration.modelId);
   const size = productConfig.sizes.find(s => s.id === configuration.sizeId);
   const material = productConfig.materials.find(m => m.id === configuration.materialId);
   const finish = productConfig.finishes.find(f => f.id === configuration.finishId);
   const base = productConfig.bases.find(b => b.id === configuration.baseId);
-  const printQuality = productConfig.printQuality.find(q => q.id === configuration.printQualityId);
-  const infill = productConfig.infillDensity.find(i => i.id === configuration.infillDensityId);
-  const support = productConfig.supportRemoval.find(s => s.id === configuration.supportRemovalId);
   const packaging = productConfig.packaging.find(p => p.id === configuration.packagingId);
 
-  // Basis-Preis (Modell + Größe)
-  let basePrice = size?.basePrice || model?.basePrice || 0;
+  // Basis-Preis (Größe)
+  let basePrice = size?.basePrice || 34.99;
 
   // Material-Multiplikator
   basePrice *= (material?.priceModifier || 1);
-
-  // Qualitäts-Multiplikator
-  basePrice *= (printQuality?.priceModifier || 1);
-
-  // Infill-Multiplikator
-  basePrice *= (infill?.priceModifier || 1);
 
   // Additive Kosten
   let additionalCosts = 0;
   additionalCosts += finish?.price || 0;
   additionalCosts += base?.price || 0;
-  additionalCosts += support?.price || 0;
   additionalCosts += packaging?.price || 0;
-
-  // Farb-Kosten (pro Layer)
-  if (configuration.layerColors) {
-    const colorPalette = productConfig.colorPalettes[configuration.colorPaletteId];
-    const colorCount = Object.keys(configuration.layerColors).length;
-    additionalCosts += (colorPalette?.pricePerLayer || 0) * colorCount;
-  }
-
-  // Personalisierung
-  if (configuration.personalization) {
-    configuration.personalization.forEach(p => {
-      const option = productConfig.personalization.options.find(o => o.id === p.type);
-      additionalCosts += option?.price || 0;
-    });
-  }
 
   // Gesamt ohne Mengenrabatt
   let subtotal = basePrice + additionalCosts;
