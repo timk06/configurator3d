@@ -212,6 +212,8 @@ onUnmounted(() => {
 
 <template>
     <div class="relative w-full h-full bg-gradient-to-br from-slate-50 to-slate-200 overflow-hidden antialiased">
+            <!-- Auth Panel -->
+    <AuthPanel />
          <!-- Design Gallery -->
         <DesignGallery />
 

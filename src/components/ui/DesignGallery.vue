@@ -80,7 +80,8 @@ function getMaterialName(id) {
 }
 
 function getQualityName(id) {
-  return productConfig.printQuality.find(q => q.id === id)?.name || id;
+  // printQuality existiert nicht im productConfig, daher Fallback
+  return id || 'Standard';
 }
 
 function getFinishName(id) {

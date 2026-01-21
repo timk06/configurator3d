@@ -3,10 +3,17 @@ import { computed, ref } from 'vue';
 import { useConfiguration } from '@/composables/useConfiguration';
 import { useCustomer } from '@/composables/useCustomer';
 import { useSaveConfiguration } from '@/composables/useSaveConfiguration';
+import { useAuth } from '@/composables/useAuth';
 import { productConfig } from '@/config/productConfig';
-import { Settings, X, Minus, Plus, ShoppingBag, Check, Save, User, Mail, Phone } from 'lucide-vue-next';
+import { Settings, X, Minus, Plus, ShoppingBag, Check, Save } from 'lucide-vue-next';
 
+// Auth
+const { signIn, signUp } = useAuth();
+
+// Configuration
 const { 
+  selectedSizeId,
+  selectedBaseId,
   quantity,
   currentModel,
   currentSize,
@@ -15,26 +22,26 @@ const {
   currentBase,
   currentPackaging,
   currentShipping,
-  selectedBaseId,
+  pricing,
 } = useConfiguration();
 
-const { currentCustomer, login, isLoggedIn } = useCustomer();
+// Customer & Save
+const { currentCustomer, isLoggedIn, loadFromStorage } = useCustomer();
 const { saveConfiguration, isSaving } = useSaveConfiguration();
 
+// UI State
 const isOpen = ref(false);
 const showLoginForm = ref(false);
 const showSuccessMessage = ref(false);
 const showPresetNameInput = ref(false);
 const presetName = ref('');
-
 const loginForm = ref({
   name: '',
   email: '',
-  phone: ''
 });
-
 const loginError = ref('');
 
+// Detaillierte Preisberechnung (aus Dokument 8)
 const basePrice = computed(() => currentSize.value?.basePrice || 0);
 const materialMultiplier = computed(() => currentMaterial.value?.priceModifier || 1);
 const baseWithMaterial = computed(() => basePrice.value * materialMultiplier.value);
@@ -65,6 +72,7 @@ function togglePanel() {
   }
 }
 
+// Login mit Supabase Auth (aus Dokument 7, verbessert)
 async function handleLogin() {
   loginError.value = '';
   
@@ -74,14 +82,23 @@ async function handleLogin() {
   }
 
   try {
-    await login(
-      loginForm.value.email, 
-      loginForm.value.name, 
-      loginForm.value.phone || null
-    );
+    // Versuche Login mit temporärem Passwort
+    try {
+      await signIn(loginForm.value.email, 'quicklogin123');
+    } catch {
+      // Falls Login fehlschlägt, registriere neuen User
+      await signUp(loginForm.value.email, 'quicklogin123', loginForm.value.name);
+      await signIn(loginForm.value.email, 'quicklogin123');
+    }
+    
     showLoginForm.value = false;
+    
+    // Customer-Daten laden
+    await loadFromStorage();
+    
   } catch (err) {
-    loginError.value = 'Fehler beim Anmelden. Bitte versuchen Sie es erneut.';
+    console.error('Login Error:', err);
+    loginError.value = 'Fehler beim Anmelden: ' + err.message;
   }
 }
 
@@ -103,7 +120,8 @@ async function handleSaveAndOrder() {
       togglePanel();
     }, 3000);
   } catch (err) {
-    alert('Fehler beim Speichern der Bestellung. Bitte versuchen Sie es erneut.');
+    console.error('Bestellfehler:', err);
+    alert('Fehler beim Speichern: ' + err.message);
   }
 }
 
@@ -124,20 +142,22 @@ async function confirmSaveDraft() {
     presetName.value = '';
     showPresetNameInput.value = false;
   } catch (err) {
-    alert('Fehler beim Speichern. Bitte versuchen Sie es erneut.');
+    console.error('Speicherfehler:', err);
+    alert('Fehler beim Speichern: ' + err.message);
   }
 }
 </script>
 
 <template>
   <div>
+    <!-- Floating Button -->
     <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 scale-90" enter-to-class="opacity-100 scale-100" leave-active-class="transition duration-200" leave-from-class="opacity-100" leave-to-class="opacity-0">
         <button v-if="!isOpen" @click="togglePanel"
           class="fixed right-6 bottom-6 z-40 bg-text-main hover:bg-black text-white px-6 py-4 rounded-full shadow-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex items-center gap-3 group">
           
           <div class="flex flex-col items-start mr-2">
             <span class="text-[10px] uppercase tracking-wider text-gray-400 font-bold leading-none">Gesamt</span>
-            <span class="text-lg font-bold leading-none">{{ total.toFixed(2) }}EUR</span>
+            <span class="text-lg font-bold leading-none">{{ total.toFixed(2) }}€</span>
           </div>
 
           <div class="w-px h-8 bg-white/20"></div>
@@ -149,10 +169,12 @@ async function confirmSaveDraft() {
         </button>
     </transition>
 
+    <!-- Overlay -->
     <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0" enter-to-class="opacity-100" leave-active-class="transition duration-200 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
         <div v-if="isOpen" @click="togglePanel" class="fixed inset-0 bg-black/20 backdrop-blur-xs z-40"></div>
     </transition>
 
+    <!-- Side Panel -->
     <transition 
       enter-active-class="transition-transform duration-300 cubic-bezier(0.16, 1, 0.3, 1)" 
       enter-from-class="translate-x-full"
@@ -184,54 +206,23 @@ async function confirmSaveDraft() {
           </div>
         </transition>
 
-        <!-- Login Form -->
-        <div v-if="showLoginForm && !isLoggedIn()" class="p-6 bg-blue-50 border-b border-blue-100">
-          <h3 class="text-lg font-bold text-blue-900 mb-4">Anmelden zum Fortfahren</h3>
-          
-          <div class="space-y-3">
-            <div>
-              <label class="block text-xs font-bold text-blue-800 mb-1">
-                <User class="w-3 h-3 inline mr-1" />
-                Name *
-              </label>
-              <input v-model="loginForm.name" type="text" required
-                class="w-full px-3 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-blue-800 mb-1">
-                <Mail class="w-3 h-3 inline mr-1" />
-                E-Mail *
-              </label>
-              <input v-model="loginForm.email" type="email" required
-                class="w-full px-3 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-blue-800 mb-1">
-                <Phone class="w-3 h-3 inline mr-1" />
-                Telefon (optional)
-              </label>
-              <input v-model="loginForm.phone" type="tel"
-                class="w-full px-3 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-            </div>
-
-            <div v-if="loginError" class="text-sm text-red-600 bg-red-50 p-2 rounded">
-              {{ loginError }}
-            </div>
-
-            <button @click="handleLogin" 
-              class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg transition-colors">
-              Anmelden
-            </button>
+        <!-- Login Hinweis (wenn nicht eingeloggt) -->
+        <div v-if="!isLoggedIn()" class="p-6 bg-blue-50 border-b border-blue-100">
+          <div class="text-center">
+            <p class="text-blue-900 font-medium mb-3">
+              Bitte melden Sie sich an, um fortzufahren
+            </p>
+            <p class="text-sm text-blue-700">
+              👆 Klicken Sie oben rechts auf "Anmelden"
+            </p>
           </div>
         </div>
 
-        <!-- Customer Info -->
+        <!-- Customer Info (wenn eingeloggt) -->
         <div v-if="isLoggedIn()" class="p-4 bg-green-50 border-b border-green-100">
           <div class="flex items-center gap-2 text-green-800">
             <Check class="w-4 h-4" />
-            <span class="text-sm font-medium">Angemeldet als {{ currentCustomer.name }}</span>
+            <span class="text-sm font-medium">Angemeldet als {{ currentCustomer?.name }}</span>
           </div>
         </div>
 
@@ -251,7 +242,35 @@ async function confirmSaveDraft() {
 
           <div class="h-px bg-gray-100 w-full"></div>
 
-          <!-- Sockel-Auswahl (nur Kauf) -->
+          <!-- Größenwahl -->
+          <div>
+            <label class="block text-xs font-bold text-text-muted uppercase tracking-wider mb-4">Größe Wählen</label>
+            <div class="grid gap-3">
+              <div v-for="size in productConfig.sizes" :key="size.id" @click="selectedSizeId = size.id" 
+                :class="[
+                    'relative p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between group',
+                    selectedSizeId === size.id ? 'border-primary bg-primary/5' : 'border-surface hover:border-gray-200 bg-white'
+                ]">
+                
+                <div class="flex items-center gap-3">
+                    <div :class="[
+                        'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
+                        selectedSizeId === size.id ? 'border-primary bg-primary text-white' : 'border-gray-300'
+                    ]">
+                        <div v-if="selectedSizeId === size.id" class="w-2 h-2 bg-white rounded-full"></div>
+                    </div>
+                    <div>
+                        <p class="font-bold text-text-main">{{ size.label }}</p>
+                        <p class="text-xs text-text-muted">Höhe: {{ size.heightCm }}cm</p>
+                    </div>
+                </div>
+                
+                <span class="font-bold text-text-main">{{ size.basePrice.toFixed(2) }}€</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sockel-Auswahl -->
           <div>
             <label class="block text-xs font-bold text-text-muted uppercase tracking-wider mb-4">Sockel</label>
             <div class="grid gap-3">
@@ -272,7 +291,7 @@ async function confirmSaveDraft() {
                         <p class="text-xs text-text-muted">{{ base.description }}</p>
                     </div>
                 </div>
-                <span class="font-bold text-text-main">{{ base.price.toFixed(2) }}EUR</span>
+                <span class="font-bold text-text-main">{{ base.price.toFixed(2) }}€</span>
               </div>
             </div>
           </div>
@@ -302,81 +321,77 @@ async function confirmSaveDraft() {
           </div>
         </div>
 
-        <!-- Footer -->
+        <!-- Footer / Preisübersicht -->
         <div class="p-6 bg-surface border-t border-gray-100">
-            <div class="space-y-3 mb-6">
-                <div class="flex justify-between text-sm text-text-muted">
-                    <span>Basis inkl. Material ({{ currentSize?.label || 'Groesse' }})</span>
-                    <span>{{ baseWithMaterial.toFixed(2) }}EUR</span>
+            <div class="space-y-2 mb-6 text-sm">
+                <div class="flex justify-between text-text-muted">
+                    <span>Basis ({{ currentSize?.label }})</span>
+                    <span>{{ baseWithMaterial.toFixed(2) }}€</span>
                 </div>
-                <div class="flex justify-between text-sm text-text-muted">
-                    <span>Finish ({{ currentFinish?.name || 'Natur' }})</span>
-                    <span>{{ finishPrice.toFixed(2) }}EUR</span>
+                <div class="flex justify-between text-text-muted">
+                    <span>Finish ({{ currentFinish?.name }})</span>
+                    <span>{{ finishPrice.toFixed(2) }}€</span>
                 </div>
-                <div class="flex justify-between text-sm text-text-muted">
-                    <span>Sockel ({{ currentBase?.name || 'Ohne' }})</span>
-                    <span>{{ baseAddonPrice.toFixed(2) }}EUR</span>
+                <div class="flex justify-between text-text-muted">
+                    <span>Sockel ({{ currentBase?.name }})</span>
+                    <span>{{ baseAddonPrice.toFixed(2) }}€</span>
                 </div>
-                <div class="flex justify-between text-sm text-text-muted">
-                    <span>Verpackung ({{ currentPackaging?.name || 'Standard' }})</span>
-                    <span>{{ packagingPrice.toFixed(2) }}EUR</span>
+                <div class="flex justify-between text-text-muted">
+                    <span>Verpackung</span>
+                    <span>{{ packagingPrice.toFixed(2) }}€</span>
                 </div>
-                <div class="flex justify-between text-sm text-text-muted">
-                    <span>Zwischensumme</span>
-                    <span>{{ subtotal.toFixed(2) }}EUR</span>
+                <div v-if="discountAmount > 0" class="flex justify-between text-green-600 font-medium">
+                    <span>Rabatt ({{ Math.round(discountRate * 100) }}%)</span>
+                    <span>-{{ (discountAmount * quantity).toFixed(2) }}€</span>
                 </div>
-                <div v-if="discountAmount > 0" class="flex justify-between text-sm text-green-600 font-medium">
-                    <span>Rabatt</span>
-                    <span>-{{ (discountAmount * quantity).toFixed(2) }}EUR</span>
+                <div class="flex justify-between text-text-muted">
+                    <span>Versand</span>
+                    <span>{{ shippingPrice.toFixed(2) }}€</span>
                 </div>
-                <div class="flex justify-between text-sm text-text-muted">
-                    <span>Versand ({{ currentShipping?.name || 'Standard' }})</span>
-                    <span>{{ shippingPrice.toFixed(2) }}EUR</span>
-                </div>
-                <div class="flex justify-between items-end pt-3 border-t border-gray-200">
-                    <span class="font-bold text-text-main">Gesamtsumme</span>
-                    <span class="text-2xl font-bold text-primary">{{ total.toFixed(2) }}EUR</span>
+                <div class="flex justify-between items-end pt-3 border-t-2 border-gray-300">
+                    <span class="font-bold text-text-main text-base">Gesamtsumme</span>
+                    <span class="text-2xl font-bold text-primary">{{ total.toFixed(2) }}€</span>
                 </div>
             </div>
 
            <!-- Save Draft Section -->
-<div v-if="isLoggedIn()" class="mb-3">
-  <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 -translate-y-2">
-    <div v-if="showPresetNameInput" class="bg-blue-50 p-3 rounded-xl mb-3">
-      <label class="block text-xs font-bold text-blue-800 mb-2">Preset-Name:</label>
-      <input 
-        v-model="presetName" 
-        type="text" 
-        placeholder="z.B. Roter Fußballer"
-        maxlength="50"
-        class="w-full px-3 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none mb-2"
-      >
-      <div class="flex gap-2">
-        <button @click="confirmSaveDraft" :disabled="isSaving"
-          class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-50">
-          <Check class="w-4 h-4 inline mr-1" />
-          Speichern
-        </button>
-        <button @click="showPresetNameInput = false"
-          class="px-4 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2 rounded-lg transition-colors">
-          Abbrechen
-        </button>
-      </div>
-    </div>
-  </transition>
+            <div v-if="isLoggedIn()" class="mb-3">
+              <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 -translate-y-2">
+                <div v-if="showPresetNameInput" class="bg-blue-50 p-3 rounded-xl mb-3">
+                  <label class="block text-xs font-bold text-blue-800 mb-2">Preset-Name:</label>
+                  <input 
+                    v-model="presetName" 
+                    type="text" 
+                    placeholder="z.B. Roter Fußballer"
+                    maxlength="50"
+                    class="w-full px-3 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none mb-2"
+                  >
+                  <div class="flex gap-2">
+                    <button @click="confirmSaveDraft" :disabled="isSaving"
+                      class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-50">
+                      <Check class="w-4 h-4 inline mr-1" />
+                      Speichern
+                    </button>
+                    <button @click="showPresetNameInput = false"
+                      class="px-4 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2 rounded-lg transition-colors">
+                      Abbrechen
+                    </button>
+                  </div>
+                </div>
+              </transition>
 
-  <button v-if="!showPresetNameInput" @click="handleSaveDraft" :disabled="isSaving"
-    class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-bold text-sm shadow hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50">
-      <Save class="w-4 h-4" />
-      Als Preset speichern
-  </button>
-</div>
+              <button v-if="!showPresetNameInput" @click="handleSaveDraft" :disabled="isSaving"
+                class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-bold text-sm shadow hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+                  <Save class="w-4 h-4" />
+                  Als Preset speichern
+              </button>
+            </div>
 
             <!-- Order Button -->
             <button @click="handleSaveAndOrder" :disabled="isSaving"
               class="w-full bg-primary hover:bg-primary-hover text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                 <ShoppingBag class="w-5 h-5" />
-                {{ isLoggedIn() ? 'Jetzt bestellen' : 'Anmelden & Bestellen' }}
+                {{ isLoggedIn() ? 'Jetzt bestellen' : 'Bitte oben rechts anmelden' }}
             </button>
         </div>
 

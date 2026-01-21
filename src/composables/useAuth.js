@@ -1,0 +1,167 @@
+// composables/useAuth.js
+import { ref, computed } from 'vue'
+import { supabase } from '@/lib/supabase'
+import { customerApi } from '@/lib/api'
+
+const user = ref(null)
+const session = ref(null)
+const isLoading = ref(false)
+const error = ref(null)
+
+export function useAuth() {
+  const isAuthenticated = computed(() => !!session.value)
+
+  // Session beim Start laden
+  async function initAuth() {
+    const { data } = await supabase.auth.getSession()
+    session.value = data.session
+    user.value = data.session?.user ?? null
+    
+    // Auth State Änderungen beobachten
+    supabase.auth.onAuthStateChange((_event, newSession) => {
+      session.value = newSession
+      user.value = newSession?.user ?? null
+    })
+  }
+
+// Registrierung
+async function signUp(email, password, name) {
+  isLoading.value = true
+  error.value = null
+
+  try {
+    // 1. Supabase Auth User erstellen
+    const { data: authData, error: authError } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          name: name // Wird in raw_user_meta_data gespeichert
+        }
+      }
+    })
+
+    if (authError) throw authError
+
+    console.log('✅ Auth User erstellt:', authData.user.email)
+    
+    // 2. Customer wird AUTOMATISCH durch Trigger erstellt!
+    // Warte kurz damit Trigger durchläuft
+    await new Promise(resolve => setTimeout(resolve, 500))
+
+    return authData
+
+  } catch (err) {
+    error.value = err.message
+    console.error('❌ Registrierungsfehler:', err)
+    throw err
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Login
+async function signIn(email, password) {
+  isLoading.value = true
+  error.value = null
+
+  try {
+    const { data, error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    })
+
+    if (authError) throw authError
+
+    session.value = data.session
+    user.value = data.user
+
+    console.log('✅ Angemeldet:', user.value.email)
+    
+    // Customer-Daten laden und in LocalStorage speichern
+    await loadAndStoreCustomer(user.value.email)
+    
+    return data
+
+  } catch (err) {
+    error.value = err.message
+    console.error('❌ Login-Fehler:', err)
+    throw err
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Hilfsfunktion: Customer laden und speichern
+async function loadAndStoreCustomer(email) {
+  try {
+    const { customerApi } = await import('@/lib/api')
+    const customer = await customerApi.getByEmail(email)
+    
+    if (customer) {
+      localStorage.setItem('customer', JSON.stringify(customer))
+      console.log('✅ Customer geladen:', customer)
+    }
+  } catch (err) {
+    console.error('⚠️ Fehler beim Laden des Customers:', err)
+  }
+}
+  // Logout
+  async function signOut() {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const { error: signOutError } = await supabase.auth.signOut()
+      if (signOutError) throw signOutError
+
+      session.value = null
+      user.value = null
+      
+      // LocalStorage leeren
+      localStorage.removeItem('customer')
+
+      console.log('✅ Abgemeldet')
+
+    } catch (err) {
+      error.value = err.message
+      console.error('❌ Logout-Fehler:', err)
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  // Passwort zurücksetzen
+  async function resetPassword(email) {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email)
+      if (resetError) throw resetError
+
+      console.log('✅ Reset-Email gesendet an:', email)
+
+    } catch (err) {
+      error.value = err.message
+      console.error('❌ Reset-Fehler:', err)
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+return {
+  user,
+  session,
+  isAuthenticated,
+  isLoading,
+  error,
+  initAuth,
+  signUp,
+  signIn,
+  signOut,
+  resetPassword
+}
+}
