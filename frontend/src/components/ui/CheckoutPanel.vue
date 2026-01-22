@@ -1,14 +1,19 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { useConfiguration } from '@/composables/useConfiguration';
 import { useCustomer } from '@/composables/useCustomer';
 import { useSaveConfiguration } from '@/composables/useSaveConfiguration';
 import { useAuth } from '@/composables/useAuth';
 import { productConfig } from '@/config/productConfig';
-import { Settings, X, Minus, Plus, ShoppingBag, Check, Save } from 'lucide-vue-next';
+import { Settings, X, Minus, Plus, ShoppingBag, Check, Save, User, LogOut } from 'lucide-vue-next';
 
 // Auth
-const { signIn, signUp } = useAuth();
+const { signIn, signUp, signOut, user, initAuth } = useAuth();
+
+// Initialisiere Auth beim Mount
+onMounted(() => {
+  initAuth();
+});
 
 // Configuration
 const { 
@@ -102,8 +107,12 @@ async function handleLogin() {
   }
 }
 
+async function handleLogout() {
+  await signOut();
+}
+
 async function handleSaveAndOrder() {
-  if (!isLoggedIn()) {
+  if (!isLoggedIn.value) {
     showLoginForm.value = true;
     return;
   }
@@ -126,7 +135,7 @@ async function handleSaveAndOrder() {
 }
 
 async function handleSaveDraft() {
-  if (!isLoggedIn()) {
+  if (!isLoggedIn.value) {
     showLoginForm.value = true;
     return;
   }
@@ -191,9 +200,24 @@ async function confirmSaveDraft() {
             <h2 class="text-2xl font-bold text-text-main">Zusammenfassung</h2>
             <p class="text-sm text-text-muted">Überprüfen Sie Ihre Konfiguration</p>
           </div>
-          <button @click="togglePanel" class="p-2 bg-gray-50 hover:bg-gray-100 rounded-full transition-colors text-text-main">
-            <X class="w-5 h-5" />
-          </button>
+          
+          <div class="flex items-center gap-3">
+            <!-- Auth Button im Header -->
+            <div v-if="!user" class="bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-full transition-colors cursor-pointer border border-blue-200" @click="showLoginForm = true" title="Anmelden">
+              <User class="w-5 h-5 text-blue-600" />
+            </div>
+            <div v-else class="flex items-center gap-2 bg-green-50 px-3 py-2 rounded-full border border-green-200">
+              <User class="w-4 h-4 text-green-600" />
+              <span class="text-xs font-medium text-green-700">{{ currentCustomer?.name || user.email }}</span>
+              <button @click="handleLogout" class="p-1 hover:bg-red-100 rounded-full transition-colors" title="Abmelden">
+                <LogOut class="w-4 h-4 text-red-600" />
+              </button>
+            </div>
+            
+            <button @click="togglePanel" class="p-2 bg-gray-50 hover:bg-gray-100 rounded-full transition-colors text-text-main">
+              <X class="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <!-- Success Message -->
@@ -207,19 +231,19 @@ async function confirmSaveDraft() {
         </transition>
 
         <!-- Login Hinweis (wenn nicht eingeloggt) -->
-        <div v-if="!isLoggedIn()" class="p-6 bg-blue-50 border-b border-blue-100">
+        <div v-if="!isLoggedIn" class="p-6 bg-blue-50 border-b border-blue-100">
           <div class="text-center">
             <p class="text-blue-900 font-medium mb-3">
               Bitte melden Sie sich an, um fortzufahren
             </p>
-            <p class="text-sm text-blue-700">
-              👆 Klicken Sie oben rechts auf "Anmelden"
-            </p>
+            <button @click="showLoginForm = true" class="mt-3 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-sm transition-colors">
+              Jetzt anmelden
+            </button>
           </div>
         </div>
 
         <!-- Customer Info (wenn eingeloggt) -->
-        <div v-if="isLoggedIn()" class="p-4 bg-green-50 border-b border-green-100">
+        <div v-if="isLoggedIn" class="p-4 bg-green-50 border-b border-green-100">
           <div class="flex items-center gap-2 text-green-800">
             <Check class="w-4 h-4" />
             <span class="text-sm font-medium">Angemeldet als {{ currentCustomer?.name }}</span>
@@ -355,7 +379,7 @@ async function confirmSaveDraft() {
             </div>
 
            <!-- Save Draft Section -->
-            <div v-if="isLoggedIn()" class="mb-3">
+            <div v-if="isLoggedIn" class="mb-3">
               <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 -translate-y-2">
                 <div v-if="showPresetNameInput" class="bg-blue-50 p-3 rounded-xl mb-3">
                   <label class="block text-xs font-bold text-blue-800 mb-2">Preset-Name:</label>
@@ -388,13 +412,66 @@ async function confirmSaveDraft() {
             </div>
 
             <!-- Order Button -->
-            <button @click="handleSaveAndOrder" :disabled="isSaving"
-              class="w-full bg-primary hover:bg-primary-hover text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <button @click="handleSaveAndOrder" :disabled="isSaving || !isLoggedIn"
+              class="w-full bg-primary hover:bg-primary-hover text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-400">
                 <ShoppingBag class="w-5 h-5" />
-                {{ isLoggedIn() ? 'Jetzt bestellen' : 'Bitte oben rechts anmelden' }}
+                {{ isLoggedIn ? 'Jetzt bestellen' : 'Bitte zuerst anmelden' }}
             </button>
         </div>
 
+      </div>
+    </transition>
+
+    <!-- Login Modal -->
+    <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0" 
+      enter-to-class="opacity-100" leave-active-class="transition duration-200 ease-in" 
+      leave-from-class="opacity-100" leave-to-class="opacity-0">
+      <div v-if="showLoginForm" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
+        <div @click.stop class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 relative">
+          <button @click="showLoginForm = false" class="absolute top-4 right-4 p-2 hover:bg-gray-100 rounded-full transition-colors">
+            <X class="w-5 h-5" />
+          </button>
+
+          <h2 class="text-2xl font-bold mb-2 text-text-main">Anmelden / Registrieren</h2>
+          <p class="text-text-muted text-sm mb-6">Melden Sie sich an, um Designs zu speichern und zu bestellen</p>
+
+          <form @submit.prevent="handleLogin" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-text-main mb-2">Name</label>
+              <input 
+                v-model="loginForm.name"
+                type="text"
+                placeholder="Ihr Name"
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-text-main mb-2">E-Mail</label>
+              <input 
+                v-model="loginForm.email"
+                type="email"
+                placeholder="Ihre E-Mail"
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary outline-none"
+              />
+            </div>
+
+            <div v-if="loginError" class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              {{ loginError }}
+            </div>
+
+            <button 
+              type="submit"
+              class="w-full bg-primary hover:bg-primary-hover text-white py-3 rounded-lg font-bold transition-colors"
+            >
+              Anmelden
+            </button>
+          </form>
+
+          <p class="text-xs text-center text-text-muted mt-6">
+            Sie werden automatisch registriert, wenn Sie sich zum ersten Mal anmelden.
+          </p>
+        </div>
       </div>
     </transition>
   </div>

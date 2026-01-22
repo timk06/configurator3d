@@ -1,5 +1,5 @@
 // composables/useCustomer.js
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 
 const currentCustomer = ref(null);
 const isLoading = ref(false);
@@ -25,11 +25,20 @@ export function useCustomer() {
     loadFromStorage();
   }
 
+  // isLoggedIn als computed (reactive!)
+  const isLoggedIn = computed(() => !!currentCustomer.value);
+
+  function clearCustomer() {
+    currentCustomer.value = null;
+    localStorage.removeItem('customer');
+  }
+
   return {
     currentCustomer,
     isLoading,
     error,
-    isLoggedIn: () => !!currentCustomer.value,
-    loadFromStorage
+    isLoggedIn,
+    loadFromStorage,
+    clearCustomer
   };
 }

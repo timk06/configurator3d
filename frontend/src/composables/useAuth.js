@@ -16,6 +16,14 @@ export function useAuth() {
     const { data } = await supabase.auth.getSession()
     session.value = data.session
     user.value = data.session?.user ?? null
+    // Wenn bereits eine Session besteht, lade Customer und sync Presets
+    if (user.value?.email) {
+      try {
+        await loadAndStoreCustomer(user.value.email)
+      } catch (err) {
+        console.warn('⚠️ Fehler beim initialen Laden des Customers:', err)
+      }
+    }
     
     // Auth State Änderungen beobachten
     supabase.auth.onAuthStateChange((_event, newSession) => {
@@ -101,6 +109,26 @@ async function loadAndStoreCustomer(email) {
     if (customer) {
       localStorage.setItem('customer', JSON.stringify(customer))
       console.log('✅ Customer geladen:', customer)
+      
+      // Aktualisiere reactive customer in useCustomer
+      try {
+        const mod = await import('@/composables/useCustomer')
+        const { loadFromStorage } = mod.useCustomer()
+        loadFromStorage()
+      } catch (err) {
+        console.warn('⚠️ Konnte useCustomer nicht aktualisieren:', err)
+      }
+
+      // DIREKT nach Login: Merge Server-Presets mit Local und speichere zu localStorage
+      console.log('[Login] Starting syncWithServer DOWNLOAD for customer:', customer.id)
+      try {
+        const savedMod = await import('@/composables/useSavedDesigns')
+        const { syncWithServer } = savedMod.useSavedDesigns()
+        await syncWithServer(customer.id, 'download')
+        console.log('[Login] syncWithServer DOWNLOAD complete')
+      } catch (err) {
+        console.warn('⚠️ Fehler beim Sync nach Login:', err)
+      }
     }
   } catch (err) {
     console.error('⚠️ Fehler beim Laden des Customers:', err)
@@ -112,14 +140,33 @@ async function loadAndStoreCustomer(email) {
     error.value = null
 
     try {
+      // VOR dem Abmelden: Synchronisiere alle localStorage-Änderungen zum Server (UPLOAD)
+      try {
+        if (user.value?.email) {
+          const { customerApi } = await import('@/lib/api')
+          const customer = await customerApi.getByEmail(user.value.email).catch(() => null)
+          
+          if (customer?.id) {
+            const { useSavedDesigns } = await import('@/composables/useSavedDesigns')
+            const { syncWithServer } = useSavedDesigns()
+            await syncWithServer(customer.id, 'upload')
+          }
+        }
+      } catch (err) {
+        console.warn('⚠️ Konnte Presets vor Logout nicht synchronisieren:', err)
+      }
+
       const { error: signOutError } = await supabase.auth.signOut()
       if (signOutError) throw signOutError
 
       session.value = null
       user.value = null
       
-      // LocalStorage leeren
+      // LocalStorage customer clearing
       localStorage.removeItem('customer')
+      
+      // Reload page to clear all states
+      window.location.reload()
 
       console.log('✅ Abgemeldet')
 

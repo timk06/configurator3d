@@ -3,11 +3,13 @@ import { onMounted, ref } from 'vue';
 import { configurationApi } from '@/lib/api';
 import { useCustomer } from '@/composables/useCustomer';
 import { useSaveConfiguration } from '@/composables/useSaveConfiguration';
+import { useSavedDesigns } from '@/composables/useSavedDesigns';
 import { productConfig } from '@/config/productConfig';
 import { Loader2, Trash2, Check, X, FolderOpen } from 'lucide-vue-next';
 
 const { currentCustomer, isLoggedIn } = useCustomer();
 const { loadPreset } = useSaveConfiguration();
+const { deleteSavedConfig } = useSavedDesigns();
 
 const savedDesigns = ref([]);
 const isLoading = ref(false);
@@ -15,7 +17,7 @@ const isOpen = ref(false);
 const deleteConfirm = ref(null);
 
 function toggleGallery() {
-  if (!isLoggedIn()) {
+  if (!isLoggedIn.value) {
     alert('Bitte melden Sie sich zuerst an, um Ihre Designs zu sehen.');
     return;
   }
@@ -39,11 +41,35 @@ async function loadAllDesigns() {
   }
 }
 
+function getPresetName(design) {
+  return design.preset_name || design.name || design.presetName || 'Mein Design';
+}
+
+function getModelId(design) {
+  return design.model_id || design.modelId || design.model || null;
+}
+
+function getSizeId(design) {
+  return design.size_id || design.sizeId || design.size || null;
+}
+
+function getLayerColors(design) {
+  return design.layer_colors || design.layerColors || design.layerColors || {};
+}
+
+function getCreatedAt(design) {
+  return design.created_at || design.createdAt || design.date || null;
+}
+
+function getStatus(design) {
+  return design.status || design.state || 'draft';
+}
+
 async function handleLoadDesign(design) {
   try {
-    await loadPreset(design.id);
+    await loadPreset(design.id || design.ID || design.config_id);
     isOpen.value = false;
-    alert(`✅ Preset "${design.preset_name}" geladen!`);
+    alert(`✅ Preset "${getPresetName(design)}" geladen!`);
   } catch (err) {
     alert('Fehler beim Laden des Presets');
   }
@@ -51,8 +77,9 @@ async function handleLoadDesign(design) {
 
 async function handleDeleteDesign(designId) {
   try {
-    await configurationApi.delete(designId);
-    savedDesigns.value = savedDesigns.value.filter(d => d.id !== designId);
+    await deleteSavedConfig(designId);
+    // refresh list
+    await loadAllDesigns();
     deleteConfirm.value = null;
   } catch (err) {
     alert('Fehler beim Löschen');
@@ -115,7 +142,7 @@ function getSizeName(sizeId) {
 }
 
 onMounted(() => {
-  if (isLoggedIn()) {
+  if (isLoggedIn.value) {
     loadAllDesigns();
   }
 });
@@ -127,7 +154,7 @@ onMounted(() => {
     <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 scale-90" 
       enter-to-class="opacity-100 scale-100" leave-active-class="transition duration-200" 
       leave-from-class="opacity-100" leave-to-class="opacity-0">
-      <button v-if="!isOpen && isLoggedIn()" @click="toggleGallery"
+      <button v-if="!isOpen && isLoggedIn" @click="toggleGallery"
         class="fixed left-6 bottom-6 z-40 bg-blue-600 hover:bg-blue-700 text-white px-6 py-4 rounded-full shadow-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex items-center gap-3 group">
         <FolderOpen class="w-5 h-5 group-hover:scale-110 transition-transform" />
         <span class="font-medium">Meine Presets</span>
@@ -189,25 +216,25 @@ onMounted(() => {
             <div class="flex items-start justify-between mb-4">
               <div class="flex-1">
                 <div class="flex items-center gap-2 mb-1">
-                  <span class="text-2xl">{{ getModelIcon(design.model_id) }}</span>
+                  <span class="text-2xl">{{ getModelIcon(getModelId(design)) }}</span>
                   <h3 class="font-bold text-gray-900 text-lg">
-                    {{ design.preset_name || 'Mein Design' }}
+                    {{ getPresetName(design) }}
                   </h3>
                 </div>
                 <p class="text-xs text-gray-500">
-                  {{ getModelName(design.model_id) }} · {{ getSizeName(design.size_id) }}
+                  {{ getModelName(getModelId(design)) }} · {{ getSizeName(getSizeId(design)) }}
                 </p>
                 <p class="text-xs text-gray-400 mt-1">
-                  {{ formatDate(design.created_at) }}
+                  {{ formatDate(getCreatedAt(design)) }}
                 </p>
               </div>
               
               <!-- Status Badge -->
               <span :class="[
                 'px-3 py-1 text-xs font-bold rounded-full',
-                design.status === 'ordered' ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-700'
+                getStatus(design) === 'ordered' ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-700'
               ]">
-                {{ design.status === 'ordered' ? '✓ Bestellt' : 'Entwurf' }}
+                {{ getStatus(design) === 'ordered' ? '✓ Bestellt' : 'Entwurf' }}
               </span>
             </div>
 
@@ -215,8 +242,8 @@ onMounted(() => {
             <div class="mb-4">
               <p class="text-xs font-semibold text-gray-500 mb-2">Farben:</p>
               <div class="flex gap-2 flex-wrap">
-                <div v-for="(layer, idx) in getColorPreview(design)" :key="idx"
-                  :style="{ backgroundColor: layer.color }"
+                <div v-for="(layer, idx) in getColorPreview({ layer_colors: getLayerColors(design) })" :key="idx"
+                  :style="{ backgroundColor: layer.color || layer[1] || layer.color_hex }"
                   class="w-8 h-8 rounded-lg border-2 border-gray-300 shadow-sm group-hover:scale-110 transition-transform"
                   :title="layer.displayName">
                 </div>

@@ -84,6 +84,12 @@ export const configurationApi = {
     return fetchApi(`/configurations/${id}`);
   },
 
+  async delete(id) {
+    return fetchApi(`/configurations/${id}`, {
+      method: 'DELETE'
+    });
+  },
+
   async getByCustomer(customerId) {
     return fetchApi(`/customers/${customerId}/configurations`);
   },
