@@ -1,5 +1,5 @@
 <script setup>
-import { Box, Save, X, User, LogOut, ShoppingBag } from 'lucide-vue-next';
+import { Box, Save, X, User, LogOut, ShoppingBag, Loader2 } from 'lucide-vue-next';
 import { useSavedDesigns } from '@/composables/useSavedDesigns';
 import { useAuth } from '@/composables/useAuth';
 import { useCustomer } from '@/composables/useCustomer';
@@ -26,6 +26,8 @@ const { isAuthModalOpen, closeAuthModal } = useAuthModal();
 
 const loginForm = ref({ name: '', email: '' });
 const loginError = ref('');
+const loginLoading = ref(false);
+const logoutLoading = ref(false);
 const showOrdersModal = ref(false);
 const orders = ref([]);
 const ordersLoading = ref(false);
@@ -52,6 +54,7 @@ async function handleLogin() {
     return;
   }
 
+  loginLoading.value = true;
   try {
     try {
       await signIn(loginForm.value.email, 'quicklogin123');
@@ -71,11 +74,18 @@ async function handleLogin() {
   } catch (err) {
     console.error('Login Error:', err);
     loginError.value = 'Fehler beim Anmelden: ' + err.message;
+  } finally {
+    loginLoading.value = false;
   }
 }
 
 async function handleLogout() {
-  await signOut();
+  logoutLoading.value = true;
+  try {
+    await signOut();
+  } finally {
+    logoutLoading.value = false;
+  }
 }
 function formatOrderDate(value) {
   try {
@@ -185,10 +195,12 @@ async function handleOrderSelect(order) {
             </div>
         </button>
         <div v-else class="flex items-center gap-2 bg-white/80 backdrop-blur-xl px-3 py-2.5 rounded-full text-sm font-bold shadow-sm border border-slate-200/50">
-          <User class="w-4 h-4 text-blue-600" />
-          <span class="text-slate-700">{{ currentCustomer?.name || user?.email }}</span>
-          <button @click="handleLogout" class="p-1 hover:bg-red-100 rounded-full transition-colors ml-1" title="Abmelden">
-            <LogOut class="w-4 h-4 text-red-600" />
+          <Loader2 v-if="logoutLoading" class="w-4 h-4 text-blue-600 animate-spin" />
+          <User v-else class="w-4 h-4 text-blue-600" />
+          <span class="text-slate-700">{{ logoutLoading ? 'Abmelden...' : (currentCustomer?.name || user?.email) }}</span>
+          <button @click="handleLogout" :disabled="logoutLoading" class="p-1 hover:bg-red-100 disabled:opacity-50 rounded-full transition-colors ml-1" title="Abmelden">
+            <Loader2 v-if="logoutLoading" class="w-4 h-4 text-red-600 animate-spin" />
+            <LogOut v-else class="w-4 h-4 text-red-600" />
           </button>
         </div>
       </div>
@@ -303,7 +315,7 @@ async function handleOrderSelect(order) {
       leave-from-class="opacity-100" leave-to-class="opacity-0">
       <div v-if="isAuthModalOpen" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div @click.stop class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 relative">
-          <button @click="closeAuthModal" class="absolute top-4 right-4 p-2 hover:bg-gray-100 rounded-full transition-colors">
+          <button @click="closeAuthModal" :disabled="loginLoading" class="absolute top-4 right-4 p-2 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed rounded-full transition-colors">
             <X class="w-5 h-5" />
           </button>
 
@@ -313,21 +325,23 @@ async function handleOrderSelect(order) {
           <form @submit.prevent="handleLogin" class="space-y-4">
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-2">Name</label>
-              <input 
+              <input
                 v-model="loginForm.name"
                 type="text"
                 placeholder="Ihr Name"
-                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                :disabled="loginLoading"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
               />
             </div>
 
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-2">E-Mail</label>
-              <input 
+              <input
                 v-model="loginForm.email"
                 type="email"
                 placeholder="Ihre E-Mail"
-                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                :disabled="loginLoading"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -337,9 +351,11 @@ async function handleOrderSelect(order) {
 
             <button
               type="submit"
-              class="w-full bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-lg font-bold transition-colors"
+              :disabled="loginLoading"
+              class="w-full bg-blue-500 hover:bg-blue-600 disabled:bg-blue-400 text-white py-3 rounded-lg font-bold transition-colors flex items-center justify-center gap-2"
             >
-              Anmelden
+              <Loader2 v-if="loginLoading" class="w-5 h-5 animate-spin" />
+              {{ loginLoading ? 'Wird angemeldet...' : 'Anmelden' }}
             </button>
           </form>
 
