@@ -16,7 +16,8 @@ export const productConfig = {
       description: 'Moderner Soldat mit Rüstung und Helm',
       filePath: '/src/assets/models/Soldier.fbx',
       basePrice: 29.99,
-      dimensions: { height: 18, width: 8, depth: 6 }
+      dimensions: { height: 18, width: 8, depth: 6 },
+      available: false
     },
     {
       id: 'footballer',
@@ -24,7 +25,8 @@ export const productConfig = {
       description: 'Dynamischer Fußballspieler in Trikot-Garnitur',
       filePath: '/src/assets/models/Footballer.fbx',
       basePrice: 29.99,
-      dimensions: { height: 18, width: 7, depth: 5 }
+      dimensions: { height: 18, width: 7, depth: 5 },
+      available: true
     },
     {
       id: 'archer',
@@ -32,7 +34,8 @@ export const productConfig = {
       description: 'Präziser Bogenschütze',
       filePath: '/src/assets/models/Archer.fbx',
       basePrice: 29.99,
-      dimensions: { height: 18, width: 8, depth: 6 }
+      dimensions: { height: 18, width: 8, depth: 6 },
+      available: false
     },
     {
       id: 'ganfaul',
@@ -40,7 +43,8 @@ export const productConfig = {
       description: 'Mächtiger Zauberer',
       filePath: '/src/assets/models/Ganfaul.fbx',
       basePrice: 34.99,
-      dimensions: { height: 19, width: 9, depth: 7 }
+      dimensions: { height: 19, width: 9, depth: 7 },
+      available: false
     },
     {
       id: 'car',
@@ -48,7 +52,8 @@ export const productConfig = {
       description: 'High-Performance Fahrzeug',
       filePath: '/src/assets/models/car.glb',
       basePrice: 49.99,
-      dimensions: { height: 5, width: 10, depth: 20 }
+      dimensions: { height: 5, width: 10, depth: 20 },
+      available: false
     }
   ],
 

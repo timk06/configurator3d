@@ -5,6 +5,25 @@ import { useCustomer } from './useCustomer';
 
 // Shared state across components (mixed local + server)
 const _rawLocal = JSON.parse(localStorage.getItem('savedConfigs') || '[]');
+
+// Stabile Signatur-Funktion: Sortiert Keys für konsistente Vergleiche
+function stableStringify(obj) {
+    if (obj === null || obj === undefined) return '';
+    if (typeof obj !== 'object') return String(obj);
+    if (Array.isArray(obj)) return JSON.stringify(obj.map(stableStringify));
+    const sortedKeys = Object.keys(obj).sort();
+    const pairs = sortedKeys.map(k => `"${k}":${stableStringify(obj[k])}`);
+    return `{${pairs.join(',')}}`;
+}
+
+function makeSignature(item) {
+    const name = item.preset_name || item.name || item.presetName || '';
+    const model = item.model_id || item.modelId || item.model || '';
+    const size = item.size_id || item.sizeId || item.size || '';
+    const colors = item.layer_colors || item.layerColors || {};
+    return `${name}::${model}::${size}::${stableStringify(colors)}`;
+}
+
 function normalize(item) {
     if (!item) return null;
     const id = item.id || item.config_id || item.ID || item._id || item.id_str || Date.now();
@@ -29,7 +48,6 @@ function normalize(item) {
     };
 }
 const savedConfigs = ref((_rawLocal || []).map(normalize));
-console.debug('[useSavedDesigns] initial savedConfigs loaded:', savedConfigs.value);
 const showSaveModal = ref(false);
 const showLoadModal = ref(false);
 const saveConfigName = ref('');
@@ -56,10 +74,9 @@ export function useSavedDesigns() {
 
             if (mode === 'download') {
                 // LOGIN: Lade Server-Presets und speichere sie zu localStorage
-                console.log('[syncWithServer] DOWNLOAD mode: Lade Server-Presets...');
                 const serverConfigs = await configurationApi.getByCustomer(customerId).catch(() => []);
                 const serverNorm = (serverConfigs || []).map(normalize);
-                
+
                 // Aktualisiere customer_id für alle lokalen Presets
                 const updatedLocal = localAll.map(item => ({
                     ...item,
@@ -68,14 +85,11 @@ export function useSavedDesigns() {
 
                 // Merge: Server ist authoritative, ergänze mit lokalen Items
                 const merged = [...serverNorm];
-                const serverSignatures = new Set(serverNorm.map(s => 
-                    `${s.preset_name}::${s.model_id}::${s.size_id}::${JSON.stringify(s.layer_colors)}`
-                ));
+                const serverSignatures = new Set(serverNorm.map(s => makeSignature(s)));
 
                 // Füge lokale Items hinzu die nicht auf dem Server sind
                 for (const local of updatedLocal) {
-                    const localSig = `${local.preset_name}::${local.model_id}::${local.size_id}::${JSON.stringify(local.layer_colors)}`;
-                    if (!serverSignatures.has(localSig)) {
+                    if (!serverSignatures.has(makeSignature(local))) {
                         merged.push(local);
                     }
                 }
@@ -83,18 +97,41 @@ export function useSavedDesigns() {
                 const mergedNorm = merged.map(normalize);
                 savedConfigs.value = mergedNorm;
                 localStorage.setItem('savedConfigs', JSON.stringify(mergedNorm));
-                console.log('[syncWithServer] DOWNLOAD complete:', mergedNorm.length, 'items in savedConfigs');
+
+            } else if (mode === 'login') {
+                // LOGIN: Upload fehlende lokale Presets, danach nur Server anzeigen
+                const serverConfigs = await configurationApi.getByCustomer(customerId).catch(() => []);
+                const serverNorm = (serverConfigs || []).map(normalize);
+
+                const serverSignatures = new Set(serverNorm.map(s => makeSignature(s)));
+                const localToUpload = localAll.filter(local => !serverSignatures.has(makeSignature(local)));
+
+                for (const local of localToUpload) {
+                    try {
+                        const payload = {
+                            preset_name: local.preset_name || 'Mein Design',
+                            model_id: local.model_id,
+                            size_id: local.size_id,
+                            layer_colors: local.layer_colors || {},
+                            customer_id: customerId,
+                            status: local.status || 'draft',
+                            metadata: local.metadata || {}
+                        };
+                        const created = await configurationApi.save(payload);
+                    } catch (err) {
+                    }
+                }
+
+                // Fresh server load and replace localStorage
+                const freshServer = await configurationApi.getByCustomer(customerId).catch(() => []);
+                const freshNorm = (freshServer || []).map(normalize);
+                savedConfigs.value = freshNorm;
+                localStorage.setItem('savedConfigs', JSON.stringify(freshNorm));
 
             } else if (mode === 'upload') {
                 // LOGOUT: Synchronisiere alle Änderungen von localStorage zum Server
-                console.log('[syncWithServer] UPLOAD mode: Synchronisiere Änderungen zum Server...');
                 const serverConfigs = await configurationApi.getByCustomer(customerId).catch(() => []);
                 const serverNorm = (serverConfigs || []).map(normalize);
-                
-                // Signature helper
-                function makeSignature(item) {
-                    return `${item.preset_name}::${item.model_id}::${item.size_id}::${JSON.stringify(item.layer_colors)}`;
-                }
 
                 const serverSignatures = new Map();
                 serverNorm.forEach(s => {
@@ -127,9 +164,7 @@ export function useSavedDesigns() {
                             metadata: local.metadata || {}
                         };
                         const created = await configurationApi.save(payload);
-                        console.log('[syncWithServer] Uploaded new:', created.id);
                     } catch (err) {
-                        console.warn('[syncWithServer] Fehler beim Upload:', err);
                     }
                 }
 
@@ -137,16 +172,12 @@ export function useSavedDesigns() {
                 for (const server of serverToDelete) {
                     try {
                         await configurationApi.delete(server.id);
-                        console.log('[syncWithServer] Deleted from server:', server.id);
                     } catch (err) {
-                        console.warn('[syncWithServer] Fehler beim Löschen:', err);
                     }
                 }
 
-                console.log('[syncWithServer] UPLOAD complete. Uploaded:', localToUpload.length, 'Deleted:', serverToDelete.length);
             }
         } catch (err) {
-            console.error('[syncWithServer] Fehler:', err);
         }
     }
     function openSaveModal() {
@@ -183,10 +214,12 @@ export function useSavedDesigns() {
             metadata: config.metadata || {}
         };
 
+        let target = null;
         if (shouldCreateNew) {
             savedConfigs.value.unshift(newItem);
             activeConfigId.value = newItem.id;
             activeConfigName.value = newItem.preset_name;
+            target = newItem;
         } else {
             const updatedConfig = {
                 ...existing,
@@ -200,12 +233,48 @@ export function useSavedDesigns() {
             savedConfigs.value.splice(existingIndex, 1, updatedConfig);
             activeConfigId.value = updatedConfig.id;
             activeConfigName.value = updatedConfig.preset_name;
+            target = updatedConfig;
         }
 
         localStorage.setItem('savedConfigs', JSON.stringify(savedConfigs.value));
-        console.log('[saveCurrentConfig] saved to localStorage. Current items:', savedConfigs.value.length);
         showSaveModal.value = false;
         saveConfigName.value = '';
+
+        const customerId = currentCustomer.value?.id;
+        if (!customerId || !target) return;
+
+        const payload = {
+            preset_name: target.preset_name || 'Mein Design',
+            model_id: target.model_id,
+            size_id: target.size_id,
+            quantity: config.quantity,
+            layer_colors: target.layer_colors || {},
+            customer_id: customerId,
+            status: target.status || 'draft',
+            metadata: target.metadata || {}
+        };
+
+        try {
+            if (!shouldCreateNew && target.metadata?.__synced === true && target.id) {
+                await configurationApi.update(target.id, {
+                    layer_colors: payload.layer_colors,
+                    quantity: payload.quantity,
+                    status: payload.status
+                });
+                target.customer_id = customerId;
+            } else {
+                const created = await configurationApi.save(payload);
+                if (created?.id) {
+                    target.id = created.id;
+                    target.customer_id = created.customer_id || customerId;
+                    target.created_at = created.created_at || target.created_at;
+                }
+                target.metadata = { ...(target.metadata || {}), __synced: true };
+                activeConfigId.value = target.id;
+            }
+            localStorage.setItem('savedConfigs', JSON.stringify(savedConfigs.value));
+        } catch (err) {
+        }
     }
 
     function loadSavedConfig(config) {
@@ -217,37 +286,20 @@ export function useSavedDesigns() {
         showLoadModal.value = false;
     }
 
-    async function deleteSavedConfig(configId) {
+    async function deleteSavedConfig(configId, options = {}) {
         const idx = savedConfigs.value.findIndex(c => c.id === configId);
         const cfg = idx >= 0 ? savedConfigs.value[idx] : null;
 
-        console.log('[deleteSavedConfig] deleting config:', configId, 'item:', cfg);
-        console.log('[deleteSavedConfig] currentCustomer:', currentCustomer.value);
-
-        // helper to compute signature (same as in syncWithServer)
-        function makeSignature(item) {
-            const name = item.preset_name || item.name || item.presetName || '';
-            const model = item.model_id || item.modelId || item.model || '';
-            const size = item.size_id || item.sizeId || item.size || '';
-            const colors = item.layer_colors || item.layerColors || {};
-            const colorsStr = typeof colors === 'string' ? colors : JSON.stringify(colors);
-            return `${name}::${model}::${size}::${colorsStr}`;
-        }
-
         const isServerOwned = !!((cfg && (cfg.customer_id || cfg.customerId)) && currentCustomer.value?.id && ((cfg.customer_id && cfg.customer_id === currentCustomer.value.id) || (cfg.customerId && cfg.customerId === currentCustomer.value.id)));
+        const forceServer = options?.forceServer === true;
 
-        console.log('[deleteSavedConfig] isServerOwned:', isServerOwned, 'cfg.customer_id:', cfg?.customer_id, 'cfg.customerId:', cfg?.customerId);
 
-        if (isServerOwned) {
+        if (isServerOwned || forceServer) {
             try {
-                console.log('[deleteSavedConfig] calling configurationApi.delete...');
                 const result = await configurationApi.delete(configId);
-                console.log('[deleteSavedConfig] delete response:', result);
             } catch (err) {
-                console.warn('❌ Fehler beim Löschen auf Server:', err);
             }
         } else {
-            console.log('[deleteSavedConfig] skipping server delete (not server-owned or not logged in)');
         }
 
         // Remove from in-memory list
@@ -269,9 +321,7 @@ export function useSavedDesigns() {
                 return true;
             });
             localStorage.setItem('savedConfigs', JSON.stringify(filtered));
-            console.log('[deleteSavedConfig] localStorage updated. remaining items:', filtered.length);
         } catch (e) {
-            console.warn('Fehler beim Bereinigen von localStorage nach Löschen:', e);
             localStorage.setItem('savedConfigs', JSON.stringify(savedConfigs.value));
         }
     }

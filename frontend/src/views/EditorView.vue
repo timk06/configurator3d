@@ -9,8 +9,9 @@ import { productConfig } from '@/config/productConfig';
 import LayerSelector from '@/components/ui/LayerSelector.vue';
 import ColorPicker from '@/components/ui/ColorPicker.vue';
 import DesignGallery from '@/components/ui/DesignGallery.vue';
+import AuthPanel from '@/components/ui/AuthPanel.vue';
 
-import { ChevronDown, Loader2, X } from 'lucide-vue-next';
+import { ChevronDown, Loader2, X, RotateCcw, Save } from 'lucide-vue-next';
 const canvasRef = ref(null);
 const colorPickerRef = ref(null);
 const layerSelectorContainerRef = ref(null);
@@ -26,14 +27,14 @@ const {
     loadConfiguration
 } = useConfiguration();
 
-const { registerCallbacks } = useSavedDesigns();
+const { registerCallbacks, openSaveModal } = useSavedDesigns();
 
 // Managers
 const sceneManager = createSceneManager();
 const modelLoader = createModelLoader(sceneManager);
 
 // Config
-const availableModels = productConfig.models;
+const availableModels = productConfig.models.filter(m => m.available);
 const availableSizes = productConfig.sizes;
 const availableFinishes = productConfig.finishes;
 
@@ -74,9 +75,48 @@ function selectLayer(layer) {
 
 function applyColor(hexColor) {
     if (selectedLayer.value?.meshRef?.material) {
-        selectedLayer.value.meshRef.material.color.setStyle(hexColor);
+        const material = selectedLayer.value.meshRef.material;
+        const meshName = selectedLayer.value.name || '';
+        const displayName = selectedLayer.value.displayName || '';
+
+        // Für Haare/Wimpern: Textur entfernen, damit die reine Farbe sichtbar wird
+        const hairMeshes = ['Hair', 'Haare', 'Eyelashes', 'Wimpern', 'Beard', 'Bart'];
+        const isHairMesh = hairMeshes.some(name => meshName.includes(name) || displayName.includes(name));
+
+        if (isHairMesh) {
+            material.map = null;
+        }
+
+        material.color.setStyle(hexColor);
+        material.needsUpdate = true;
         resetSelection();
     }
+}
+
+async function resetToDefaults() {
+    const defaults = productConfig.defaults;
+    loadConfiguration({
+        modelId: defaults.modelId,
+        sizeId: defaults.sizeId,
+        quantity: defaults.quantity,
+        materialId: defaults.materialId,
+        finishId: defaults.finishId,
+        baseId: defaults.baseId,
+        packagingId: defaults.packagingId,
+        shippingId: defaults.shippingId,
+        baseText: ''
+    });
+
+    const modelConfig = availableModels.find(m => m.id === defaults.modelId);
+    if (modelConfig) {
+        await loadModel(modelConfig);
+        layers.value.forEach(layer => {
+            if (layer?.meshRef?.material?.color) {
+                layer.meshRef.material.color.setStyle('#FFFFFF');
+            }
+        });
+    }
+    resetSelection();
 }
 
 function handleGlobalClick(event) {
@@ -249,6 +289,18 @@ onUnmounted(() => {
                     </select>
                     <ChevronDown class="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-blue-500 transition-colors"/>
                 </div>
+
+                <button @click="resetToDefaults"
+                    class="flex items-center gap-2 bg-white/80 backdrop-blur-xl px-4 py-3 rounded-full text-sm font-bold text-slate-700 shadow-sm border border-white/50 hover:bg-white transition-all">
+                    <RotateCcw class="w-4 h-4" />
+                    Reset
+                </button>
+
+                <button @click="openSaveModal"
+                    class="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-4 py-3 rounded-full text-sm font-bold shadow-sm transition-all">
+                    <Save class="w-4 h-4" />
+                    Speichern
+                </button>
             </div>
         </div>
 

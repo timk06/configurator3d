@@ -121,7 +121,7 @@ export function useConfiguration() {
 
     // Config-Zugriff
     availableSizes: productConfig.sizes,
-    availableModels: productConfig.models,
+    availableModels: productConfig.models.filter(m => m.available),
     availableMaterials: productConfig.materials,
     availableFinishes: productConfig.finishes,
     availableBases: productConfig.bases,

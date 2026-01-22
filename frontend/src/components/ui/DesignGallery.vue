@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { configurationApi } from '@/lib/api';
 import { useCustomer } from '@/composables/useCustomer';
 import { useSaveConfiguration } from '@/composables/useSaveConfiguration';
@@ -9,18 +9,25 @@ import { Loader2, Trash2, Check, X, FolderOpen } from 'lucide-vue-next';
 
 const { currentCustomer, isLoggedIn } = useCustomer();
 const { loadPreset } = useSaveConfiguration();
-const { deleteSavedConfig } = useSavedDesigns();
+const { deleteSavedConfig, savedConfigs } = useSavedDesigns();
 
 const savedDesigns = ref([]);
 const isLoading = ref(false);
 const isOpen = ref(false);
 const deleteConfirm = ref(null);
+const debugPreset = true;
+
+function makeSignature(item) {
+  return `${item.preset_name || item.name || ''}::${item.model_id || item.modelId || ''}::${item.size_id || item.sizeId || ''}::${JSON.stringify(item.layer_colors || item.layerColors || {})}`;
+}
+
+function makeKey(item) {
+  const id = item?.id ?? item?.ID ?? item?.config_id;
+  if (id !== null && id !== undefined) return `id:${id}`;
+  return `sig:${makeSignature(item)}`;
+}
 
 function toggleGallery() {
-  if (!isLoggedIn.value) {
-    alert('Bitte melden Sie sich zuerst an, um Ihre Designs zu sehen.');
-    return;
-  }
   isOpen.value = !isOpen.value;
   if (isOpen.value) {
     loadAllDesigns();
@@ -28,14 +35,43 @@ function toggleGallery() {
 }
 
 async function loadAllDesigns() {
-  if (!currentCustomer.value) return;
-
   isLoading.value = true;
   try {
+    const localRaw = JSON.parse(localStorage.getItem('savedConfigs') || '[]');
+    const localDesigns = Array.isArray(localRaw) ? localRaw : [];
+
+    if (debugPreset) {
+    }
+
+    if (!currentCustomer.value?.id) {
+      savedDesigns.value = localDesigns;
+      return;
+    }
+
     const designs = await configurationApi.getByCustomer(currentCustomer.value.id);
-    savedDesigns.value = designs;
+    const serverDesigns = Array.isArray(designs) ? designs : [];
+
+    const merged = [];
+    const seen = new Set();
+    for (const item of serverDesigns) {
+      const key = makeKey(item);
+      if (!seen.has(key)) {
+        merged.push(item);
+        seen.add(key);
+      }
+    }
+    for (const local of localDesigns) {
+      const key = makeKey(local);
+      if (!seen.has(key)) {
+        merged.push(local);
+        seen.add(key);
+      }
+    }
+
+    savedDesigns.value = merged;
+    if (debugPreset) {
+    }
   } catch (err) {
-    console.error('Fehler beim Laden der Designs:', err);
   } finally {
     isLoading.value = false;
   }
@@ -54,7 +90,15 @@ function getSizeId(design) {
 }
 
 function getLayerColors(design) {
-  return design.layer_colors || design.layerColors || design.layerColors || {};
+  let colors = design.layer_colors || design.layerColors || design.layerColors || {};
+  if (typeof colors === 'string') {
+    try {
+      colors = JSON.parse(colors);
+    } catch {
+      colors = {};
+    }
+  }
+  return colors;
 }
 
 function getCreatedAt(design) {
@@ -69,7 +113,6 @@ async function handleLoadDesign(design) {
   try {
     await loadPreset(design.id || design.ID || design.config_id);
     isOpen.value = false;
-    alert(`✅ Preset "${getPresetName(design)}" geladen!`);
   } catch (err) {
     alert('Fehler beim Laden des Presets');
   }
@@ -77,7 +120,7 @@ async function handleLoadDesign(design) {
 
 async function handleDeleteDesign(designId) {
   try {
-    await deleteSavedConfig(designId);
+    await deleteSavedConfig(designId, { forceServer: !!isLoggedIn.value });
     // refresh list
     await loadAllDesigns();
     deleteConfirm.value = null;
@@ -98,8 +141,25 @@ function formatDate(dateString) {
 }
 
 function getColorPreview(design) {
-  if (!design.layer_colors || design.layer_colors.length === 0) return [];
-  return design.layer_colors.slice(0, 4);
+  const colors = design.layer_colors;
+  if (Array.isArray(colors)) {
+    return colors.slice(0, 4);
+  }
+  if (colors && typeof colors === 'object') {
+    return Object.values(colors).slice(0, 4);
+  }
+  return [];
+}
+
+function getColorCount(design) {
+  const colors = design.layer_colors;
+  if (Array.isArray(colors)) {
+    return colors.length;
+  }
+  if (colors && typeof colors === 'object') {
+    return Object.values(colors).length;
+  }
+  return 0;
 }
 
 function getMaterialName(id) {
@@ -142,10 +202,39 @@ function getSizeName(sizeId) {
 }
 
 onMounted(() => {
+  savedDesigns.value = Array.isArray(savedConfigs.value) ? [...savedConfigs.value] : [];
   if (isLoggedIn.value) {
     loadAllDesigns();
   }
 });
+
+watch(savedConfigs, (newVal) => {
+  const local = Array.isArray(newVal) ? [...newVal] : [];
+  if (!currentCustomer.value?.id) {
+    savedDesigns.value = local;
+    return;
+  }
+  if (!isOpen.value) {
+    return;
+  }
+  const merged = [];
+  const seen = new Set();
+  for (const item of savedDesigns.value) {
+    const key = makeKey(item);
+    if (!seen.has(key)) {
+      merged.push(item);
+      seen.add(key);
+    }
+  }
+  for (const item of local) {
+    const key = makeKey(item);
+    if (!seen.has(key)) {
+      merged.push(item);
+      seen.add(key);
+    }
+  }
+  savedDesigns.value = merged;
+}, { deep: true });
 </script>
 
 <template>
@@ -154,13 +243,13 @@ onMounted(() => {
     <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 scale-90" 
       enter-to-class="opacity-100 scale-100" leave-active-class="transition duration-200" 
       leave-from-class="opacity-100" leave-to-class="opacity-0">
-      <button v-if="!isOpen && isLoggedIn" @click="toggleGallery"
+      <button v-if="!isOpen" @click="toggleGallery"
         class="fixed left-6 bottom-6 z-40 bg-blue-600 hover:bg-blue-700 text-white px-6 py-4 rounded-full shadow-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex items-center gap-3 group">
         <FolderOpen class="w-5 h-5 group-hover:scale-110 transition-transform" />
         <span class="font-medium">Meine Presets</span>
-        <span v-if="savedDesigns.length > 0" 
+        <span v-if="savedConfigs.length > 0" 
           class="bg-white text-blue-600 text-xs font-bold px-2 py-1 rounded-full">
-          {{ savedDesigns.length }}
+          {{ savedConfigs.length }}
         </span>
       </button>
     </transition>
@@ -247,9 +336,9 @@ onMounted(() => {
                   class="w-8 h-8 rounded-lg border-2 border-gray-300 shadow-sm group-hover:scale-110 transition-transform"
                   :title="layer.displayName">
                 </div>
-                <span v-if="design.layer_colors.length > 4" 
+                <span v-if="getColorCount({ layer_colors: getLayerColors(design) }) > 4" 
                   class="flex items-center text-xs text-gray-500 px-2">
-                  +{{ design.layer_colors.length - 4 }} weitere
+                  +{{ getColorCount({ layer_colors: getLayerColors(design) }) - 4 }} weitere
                 </span>
               </div>
             </div>
@@ -277,7 +366,9 @@ onMounted(() => {
             <!-- Pricing -->
             <div class="flex items-center justify-between mb-4 bg-blue-50 rounded-lg p-3">
               <span class="text-sm font-semibold text-blue-900">Gesamtpreis:</span>
-              <span class="text-xl font-bold text-blue-600">{{ design.pricing.total.toFixed(2) }}€</span>
+              <span class="text-xl font-bold text-blue-600">
+                {{ typeof design.pricing?.total === 'number' ? design.pricing.total.toFixed(2) + '€' : '—' }}
+              </span>
             </div>
 
             <!-- Actions -->

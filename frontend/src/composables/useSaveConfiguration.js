@@ -23,7 +23,6 @@ export function useSaveConfiguration() {
         currentCustomer = JSON.parse(stored);
       }
     } catch (err) {
-      console.error('Fehler beim Laden aus LocalStorage:', err);
     }
 
     if (!currentCustomer) {
@@ -32,7 +31,6 @@ export function useSaveConfiguration() {
 
     // VALIDIERUNG 2: Kunde hat gültige ID?
     if (!currentCustomer.id || isNaN(currentCustomer.id)) {
-      console.error('❌ Ungültige Customer ID:', currentCustomer);
       throw new Error('Ihre Sitzung ist ungültig. Bitte melden Sie sich neu an.');
     }
 
@@ -87,16 +85,13 @@ export function useSaveConfiguration() {
         status,
       };
 
-      console.log('💾 Speichere mit Customer ID:', configData.customer_id);
 
       const result = await configurationApi.save(configData);
       lastSavedId.value = result.id;
       
-      console.log('✅ Preset gespeichert:', presetName);
       return result;
     } catch (err) {
       saveError.value = err.message;
-      console.error('❌ Fehler beim Speichern:', err);
       
       if (err.message.includes('foreign key') || err.message.includes('customer_id')) {
         throw new Error('Ihre Sitzung ist abgelaufen. Bitte melden Sie sich neu an.');
@@ -113,9 +108,7 @@ export function useSaveConfiguration() {
     saveError.value = null;
 
     try {
-      console.log(`🔄 Lade Preset ${presetId}...`);
       const preset = await configurationApi.getById(presetId);
-      console.log('📦 Preset erhalten:', preset);
 
       if (!preset) {
         throw new Error('Preset ist leer oder undefined');
@@ -124,15 +117,8 @@ export function useSaveConfiguration() {
       // 1. Modell-Lade-Signal zurücksetzen (wichtig!)
       const { resetModelLoaded } = useModel();
       resetModelLoaded();
-      console.log('🔄 Modell-Lade-Signal zurückgesetzt');
 
       // 2. Konfiguration laden (triggert Modell-Wechsel)
-      console.log('🔧 Lade Konfiguration:', {
-        modelId: preset.model_id,
-        sizeId: preset.size_id,
-        quantity: preset.quantity,
-      });
-      
       loadConfiguration({
         modelId: preset.model_id,
         sizeId: preset.size_id,
@@ -146,7 +132,6 @@ export function useSaveConfiguration() {
       });
 
       // 3. Warte bis Modell geladen ist (maximal 5 Sekunden)
-      console.log('⏳ Warte auf Modell-Laden...');
       let waited = 0;
       const maxWait = 5000;
       const checkInterval = 100;
@@ -154,36 +139,98 @@ export function useSaveConfiguration() {
       while (!layers.value || layers.value.length === 0) {
         await new Promise(resolve => setTimeout(resolve, checkInterval));
         waited += checkInterval;
-        if (waited % 500 === 0) {
-          console.log(`  ⏳ Warte noch... (${waited}ms)`);
-        }
         if (waited > maxWait) {
-          console.warn(`⚠️ Timeout nach ${maxWait}ms beim Warten auf Modell-Laden`);
           break;
         }
       }
 
-      console.log(`✅ Modell geladen! Layers: ${layers.value.length}`);
 
       // 4. Farben anwenden
-      if (preset.layer_colors && Array.isArray(preset.layer_colors)) {
-        console.log(`🎨 Wende ${preset.layer_colors.length} Farben an...`);
-        preset.layer_colors.forEach(savedLayer => {
+      let layerColors = preset.layer_colors;
+      if (typeof layerColors === 'string') {
+        try {
+          layerColors = JSON.parse(layerColors);
+        } catch {
+          layerColors = null;
+        }
+      }
+      let normalized = [];
+      if (Array.isArray(layerColors)) {
+        normalized = layerColors;
+      } else if (layerColors && typeof layerColors === 'object') {
+        normalized = Object.entries(layerColors).map(([name, color]) => ({
+          name,
+          color: typeof color === 'string' ? color : color?.color || color?.hex || '#FFFFFF'
+        }));
+      }
+      if (normalized.length > 0) {
+        normalized.forEach(savedLayer => {
           const layer = layers.value.find(l => l.name === savedLayer.name);
           if (layer?.meshRef?.material?.color) {
-            console.log(`  🎨 Wende Farbe an: ${savedLayer.name} = ${savedLayer.color}`);
             layer.meshRef.material.color.setStyle(savedLayer.color);
           }
         });
       }
 
-      console.log('✅ Preset erfolgreich geladen:', preset.preset_name);
       return preset;
 
     } catch (err) {
       saveError.value = err.message;
-      console.error('❌ FEHLER beim Laden:', err);
-      console.error('Stack:', err.stack);
+      throw err;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  async function loadFromSnapshot(snapshot) {
+    isSaving.value = true;
+    saveError.value = null;
+
+    try {
+      if (!snapshot) {
+        throw new Error('Snapshot ist leer oder undefined');
+      }
+
+      const { resetModelLoaded } = useModel();
+      resetModelLoaded();
+
+      loadConfiguration({
+        modelId: snapshot.model_id || snapshot.modelId,
+        sizeId: snapshot.size_id || snapshot.sizeId,
+        quantity: snapshot.quantity,
+        materialId: snapshot.material_id || snapshot.materialId,
+        finishId: snapshot.finish_id || snapshot.finishId,
+        baseId: snapshot.base_id || snapshot.baseId,
+        packagingId: snapshot.packaging_id || snapshot.packagingId,
+        shippingId: snapshot.shipping_id || snapshot.shippingId,
+        personalization: snapshot.personalization,
+        baseText: snapshot.base_text || snapshot.baseText || ''
+      });
+
+      let waited = 0;
+      const maxWait = 5000;
+      const checkInterval = 100;
+
+      while (!layers.value || layers.value.length === 0) {
+        await new Promise(resolve => setTimeout(resolve, checkInterval));
+        waited += checkInterval;
+        if (waited > maxWait) {
+          break;
+        }
+      }
+
+      if (snapshot.layer_colors && Array.isArray(snapshot.layer_colors)) {
+        snapshot.layer_colors.forEach(savedLayer => {
+          const layer = layers.value.find(l => l.name === savedLayer.name);
+          if (layer?.meshRef?.material?.color) {
+            layer.meshRef.material.color.setStyle(savedLayer.color);
+          }
+        });
+      }
+
+      return snapshot;
+    } catch (err) {
+      saveError.value = err.message;
       throw err;
     } finally {
       isSaving.value = false;
@@ -196,5 +243,6 @@ export function useSaveConfiguration() {
     lastSavedId,
     saveConfiguration,
     loadPreset,
+    loadFromSnapshot,
   };
 }

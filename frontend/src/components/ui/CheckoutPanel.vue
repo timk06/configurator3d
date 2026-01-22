@@ -2,10 +2,12 @@
 import { computed, ref, onMounted } from 'vue';
 import { useConfiguration } from '@/composables/useConfiguration';
 import { useCustomer } from '@/composables/useCustomer';
-import { useSaveConfiguration } from '@/composables/useSaveConfiguration';
 import { useAuth } from '@/composables/useAuth';
+import { orderApi } from '@/lib/api';
 import { productConfig } from '@/config/productConfig';
-import { Settings, X, Minus, Plus, ShoppingBag, Check, Save, User, LogOut } from 'lucide-vue-next';
+import { useModel } from '@/composables/useModel';
+import { useOrderReorder } from '@/composables/useOrderReorder';
+import { Settings, X, Minus, Plus, ShoppingBag, Check, User, LogOut } from 'lucide-vue-next';
 
 // Auth
 const { signIn, signUp, signOut, user, initAuth } = useAuth();
@@ -28,23 +30,24 @@ const {
   currentPackaging,
   currentShipping,
   pricing,
+  getCurrentConfiguration,
 } = useConfiguration();
+const { layers } = useModel();
 
 // Customer & Save
 const { currentCustomer, isLoggedIn, loadFromStorage } = useCustomer();
-const { saveConfiguration, isSaving } = useSaveConfiguration();
+const { isReorderMode, clearReorder } = useOrderReorder();
 
 // UI State
 const isOpen = ref(false);
 const showLoginForm = ref(false);
 const showSuccessMessage = ref(false);
-const showPresetNameInput = ref(false);
-const presetName = ref('');
 const loginForm = ref({
   name: '',
   email: '',
 });
 const loginError = ref('');
+const isOrdering = ref(false);
 
 // Detaillierte Preisberechnung (aus Dokument 8)
 const basePrice = computed(() => currentSize.value?.basePrice || 0);
@@ -68,12 +71,15 @@ const discountAmount = computed(() => perItemPrice.value * discountRate.value);
 const subtotal = computed(() => (perItemPrice.value - discountAmount.value) * quantity.value);
 const total = computed(() => subtotal.value + shippingPrice.value);
 
+function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 function togglePanel() {
   isOpen.value = !isOpen.value;
   if (!isOpen.value) {
     showLoginForm.value = false;
     showSuccessMessage.value = false;
-    showPresetNameInput.value = false;
   }
 }
 
@@ -81,6 +87,11 @@ function togglePanel() {
 async function handleLogin() {
   loginError.value = '';
   
+  if (!isValidEmail(loginForm.value.email)) {
+    loginError.value = 'Bitte eine gueltige E-Mail angeben';
+    return;
+  }
+
   if (!loginForm.value.email || !loginForm.value.name) {
     loginError.value = 'Bitte Name und E-Mail angeben';
     return;
@@ -118,11 +129,51 @@ async function handleSaveAndOrder() {
   }
 
   try {
-    const name = presetName.value.trim() || 'Mein Design';
-    await saveConfiguration(name, 'ordered');
+    isOrdering.value = true;
+    const name = currentModel.value?.name || 'Mein Design';
+    const customerId = currentCustomer.value?.id;
+
+    if (!customerId) {
+      throw new Error('Bestellung konnte nicht erstellt werden (fehlende Daten).');
+    }
+
+    const config = getCurrentConfiguration();
+    const layerColors = layers.value.map(layer => ({
+      name: layer.name,
+      displayName: layer.displayName,
+      color: layer.meshRef?.material?.color
+        ? '#' + layer.meshRef.material.color.getHexString()
+        : '#FFFFFF'
+    }));
+
+    const configurationSnapshot = {
+      preset_name: name,
+      model_id: config.modelId,
+      size_id: config.sizeId,
+      quantity: config.quantity,
+      material_id: config.materialId,
+      finish_id: config.finishId,
+      base_id: config.baseId,
+      packaging_id: config.packagingId,
+      shipping_id: config.shippingId,
+      base_text: config.baseText || '',
+      layer_colors: layerColors,
+      pricing: pricing.value,
+      status: 'ordered'
+    };
+
+    await orderApi.create({
+      customer_id: customerId,
+      configuration_snapshot: configurationSnapshot,
+      total_amount: total.value,
+      quantity: quantity.value,
+      unit_price: perItemPrice.value,
+      total_price: total.value,
+      status: 'pending'
+    });
+
     showSuccessMessage.value = true;
-    presetName.value = '';
-    showPresetNameInput.value = false;
+    clearReorder();
     
     setTimeout(() => {
       showSuccessMessage.value = false;
@@ -131,30 +182,11 @@ async function handleSaveAndOrder() {
   } catch (err) {
     console.error('Bestellfehler:', err);
     alert('Fehler beim Speichern: ' + err.message);
+  } finally {
+    isOrdering.value = false;
   }
 }
 
-async function handleSaveDraft() {
-  if (!isLoggedIn.value) {
-    showLoginForm.value = true;
-    return;
-  }
-
-  showPresetNameInput.value = true;
-}
-
-async function confirmSaveDraft() {
-  try {
-    const name = presetName.value.trim() || 'Mein Design';
-    await saveConfiguration(name, 'draft');
-    alert(`✅ Preset "${name}" gespeichert!`);
-    presetName.value = '';
-    showPresetNameInput.value = false;
-  } catch (err) {
-    console.error('Speicherfehler:', err);
-    alert('Fehler beim Speichern: ' + err.message);
-  }
-}
 </script>
 
 <template>
@@ -192,7 +224,7 @@ async function confirmSaveDraft() {
       leave-from-class="translate-x-0" 
       leave-to-class="translate-x-full"
     >
-      <div v-if="isOpen" class="fixed right-0 top-0 h-screen w-full md:w-[420px] bg-white shadow-2xl z-50 flex flex-col border-l border-border">
+      <div v-if="isOpen" class="fixed right-0 top-0 h-screen w-full md:w-[420px] bg-white shadow-2xl z-50 flex flex-col">
         
         <!-- Header -->
         <div class="flex items-center justify-between p-6 border-b border-gray-100">
@@ -213,7 +245,7 @@ async function confirmSaveDraft() {
                 <LogOut class="w-4 h-4 text-red-600" />
               </button>
             </div>
-            
+
             <button @click="togglePanel" class="p-2 bg-gray-50 hover:bg-gray-100 rounded-full transition-colors text-text-main">
               <X class="w-5 h-5" />
             </button>
@@ -230,42 +262,9 @@ async function confirmSaveDraft() {
           </div>
         </transition>
 
-        <!-- Login Hinweis (wenn nicht eingeloggt) -->
-        <div v-if="!isLoggedIn" class="p-6 bg-blue-50 border-b border-blue-100">
-          <div class="text-center">
-            <p class="text-blue-900 font-medium mb-3">
-              Bitte melden Sie sich an, um fortzufahren
-            </p>
-            <button @click="showLoginForm = true" class="mt-3 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-sm transition-colors">
-              Jetzt anmelden
-            </button>
-          </div>
-        </div>
-
-        <!-- Customer Info (wenn eingeloggt) -->
-        <div v-if="isLoggedIn" class="p-4 bg-green-50 border-b border-green-100">
-          <div class="flex items-center gap-2 text-green-800">
-            <Check class="w-4 h-4" />
-            <span class="text-sm font-medium">Angemeldet als {{ currentCustomer?.name }}</span>
-          </div>
-        </div>
-
         <!-- Scroll Content -->
         <div class="flex-1 overflow-y-auto p-6 space-y-8">
           
-          <!-- Modell Info -->
-          <div class="flex items-start gap-4">
-            <div class="w-20 h-20 bg-surface rounded-xl flex items-center justify-center text-text-muted">
-                <Settings class="w-8 h-8 opacity-20" />
-            </div>
-            <div>
-                <h3 class="text-lg font-bold text-text-main">{{ currentModel?.name }}</h3>
-                <p class="text-sm text-text-muted leading-relaxed mt-1">{{ currentModel?.description }}</p>
-            </div>
-          </div>
-
-          <div class="h-px bg-gray-100 w-full"></div>
-
           <!-- Größenwahl -->
           <div>
             <label class="block text-xs font-bold text-text-muted uppercase tracking-wider mb-4">Größe Wählen</label>
@@ -378,44 +377,11 @@ async function confirmSaveDraft() {
                 </div>
             </div>
 
-           <!-- Save Draft Section -->
-            <div v-if="isLoggedIn" class="mb-3">
-              <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 -translate-y-2">
-                <div v-if="showPresetNameInput" class="bg-blue-50 p-3 rounded-xl mb-3">
-                  <label class="block text-xs font-bold text-blue-800 mb-2">Preset-Name:</label>
-                  <input 
-                    v-model="presetName" 
-                    type="text" 
-                    placeholder="z.B. Roter Fußballer"
-                    maxlength="50"
-                    class="w-full px-3 py-2 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none mb-2"
-                  >
-                  <div class="flex gap-2">
-                    <button @click="confirmSaveDraft" :disabled="isSaving"
-                      class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-50">
-                      <Check class="w-4 h-4 inline mr-1" />
-                      Speichern
-                    </button>
-                    <button @click="showPresetNameInput = false"
-                      class="px-4 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2 rounded-lg transition-colors">
-                      Abbrechen
-                    </button>
-                  </div>
-                </div>
-              </transition>
-
-              <button v-if="!showPresetNameInput" @click="handleSaveDraft" :disabled="isSaving"
-                class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-bold text-sm shadow hover:shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50">
-                  <Save class="w-4 h-4" />
-                  Als Preset speichern
-              </button>
-            </div>
-
-            <!-- Order Button -->
-            <button @click="handleSaveAndOrder" :disabled="isSaving || !isLoggedIn"
+           <!-- Order Button -->
+            <button @click="handleSaveAndOrder" :disabled="isOrdering || !isLoggedIn"
               class="w-full bg-primary hover:bg-primary-hover text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-400">
                 <ShoppingBag class="w-5 h-5" />
-                {{ isLoggedIn ? 'Jetzt bestellen' : 'Bitte zuerst anmelden' }}
+                {{ isLoggedIn ? (isReorderMode ? 'Nochmal bestellen' : 'Jetzt bestellen') : 'Bitte zuerst anmelden' }}
             </button>
         </div>
 

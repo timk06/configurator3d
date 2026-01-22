@@ -21,7 +21,6 @@ export function useAuth() {
       try {
         await loadAndStoreCustomer(user.value.email)
       } catch (err) {
-        console.warn('⚠️ Fehler beim initialen Laden des Customers:', err)
       }
     }
     
@@ -51,7 +50,6 @@ async function signUp(email, password, name) {
 
     if (authError) throw authError
 
-    console.log('✅ Auth User erstellt:', authData.user.email)
     
     // 2. Customer wird AUTOMATISCH durch Trigger erstellt!
     // Warte kurz damit Trigger durchläuft
@@ -61,7 +59,6 @@ async function signUp(email, password, name) {
 
   } catch (err) {
     error.value = err.message
-    console.error('❌ Registrierungsfehler:', err)
     throw err
   } finally {
     isLoading.value = false
@@ -84,7 +81,6 @@ async function signIn(email, password) {
     session.value = data.session
     user.value = data.user
 
-    console.log('✅ Angemeldet:', user.value.email)
     
     // Customer-Daten laden und in LocalStorage speichern
     await loadAndStoreCustomer(user.value.email)
@@ -93,7 +89,6 @@ async function signIn(email, password) {
 
   } catch (err) {
     error.value = err.message
-    console.error('❌ Login-Fehler:', err)
     throw err
   } finally {
     isLoading.value = false
@@ -108,7 +103,6 @@ async function loadAndStoreCustomer(email) {
     
     if (customer) {
       localStorage.setItem('customer', JSON.stringify(customer))
-      console.log('✅ Customer geladen:', customer)
       
       // Aktualisiere reactive customer in useCustomer
       try {
@@ -116,22 +110,17 @@ async function loadAndStoreCustomer(email) {
         const { loadFromStorage } = mod.useCustomer()
         loadFromStorage()
       } catch (err) {
-        console.warn('⚠️ Konnte useCustomer nicht aktualisieren:', err)
       }
 
       // DIREKT nach Login: Merge Server-Presets mit Local und speichere zu localStorage
-      console.log('[Login] Starting syncWithServer DOWNLOAD for customer:', customer.id)
       try {
         const savedMod = await import('@/composables/useSavedDesigns')
         const { syncWithServer } = savedMod.useSavedDesigns()
-        await syncWithServer(customer.id, 'download')
-        console.log('[Login] syncWithServer DOWNLOAD complete')
+        await syncWithServer(customer.id, 'login')
       } catch (err) {
-        console.warn('⚠️ Fehler beim Sync nach Login:', err)
       }
     }
   } catch (err) {
-    console.error('⚠️ Fehler beim Laden des Customers:', err)
   }
 }
   // Logout
@@ -153,7 +142,6 @@ async function loadAndStoreCustomer(email) {
           }
         }
       } catch (err) {
-        console.warn('⚠️ Konnte Presets vor Logout nicht synchronisieren:', err)
       }
 
       const { error: signOutError } = await supabase.auth.signOut()
@@ -168,11 +156,9 @@ async function loadAndStoreCustomer(email) {
       // Reload page to clear all states
       window.location.reload()
 
-      console.log('✅ Abgemeldet')
 
     } catch (err) {
       error.value = err.message
-      console.error('❌ Logout-Fehler:', err)
       throw err
     } finally {
       isLoading.value = false
@@ -188,11 +174,9 @@ async function loadAndStoreCustomer(email) {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email)
       if (resetError) throw resetError
 
-      console.log('✅ Reset-Email gesendet an:', email)
 
     } catch (err) {
       error.value = err.message
-      console.error('❌ Reset-Fehler:', err)
       throw err
     } finally {
       isLoading.value = false

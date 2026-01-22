@@ -134,7 +134,6 @@ export function createSceneManager() {
 
         controls.update();
         
-        console.log(`Camera fitted to model. Center: ${center.y.toFixed(2)}, Dist: ${cameraZ.toFixed(2)}`);
     }
      function setupHoverHandler(onHover, onHoverOut) {
         const raycaster = new THREE.Raycaster();

@@ -2,7 +2,8 @@
 const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -84,10 +85,6 @@ app.post('/api/configurations', async (req, res) => {
     material_id,
     finish_id,
     base_id,
-    print_quality_id,
-    infill_density_id,
-    support_removal_id,
-    color_palette_id,
     packaging_id,
     shipping_id,
     layer_colors, 
@@ -122,10 +119,9 @@ app.post('/api/configurations', async (req, res) => {
     const result = await pool.query(
       `INSERT INTO configurations 
        (customer_id, preset_name, model_id, size_id, quantity, 
-        material_id, finish_id, base_id, print_quality_id, infill_density_id, 
-        support_removal_id, color_palette_id, packaging_id, shipping_id,
+        material_id, finish_id, base_id, packaging_id, shipping_id,
         layer_colors, personalization, pricing, status) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) 
        RETURNING *`,
       [
         customer_id,
@@ -136,10 +132,6 @@ app.post('/api/configurations', async (req, res) => {
         material_id,
         finish_id,
         base_id,
-        print_quality_id,
-        infill_density_id,
-        support_removal_id,
-        color_palette_id,
         packaging_id,
         shipping_id,
         JSON.stringify(layer_colors),
@@ -232,27 +224,86 @@ app.get('/api/configurations/:id', async (req, res) => {
 // ============= BESTELL ENDPOINTS =============
 
 app.post('/api/orders', async (req, res) => {
-  const { customer_id, configuration_id, total_amount, notes } = req.body;
+  const { 
+    customer_id, 
+    configuration_id,
+    configuration_snapshot,
+    quantity,
+    unit_price,
+    total_price,
+    total_amount,
+    shipping_address,
+    billing_address,
+    payment_method,
+    notes,
+    status
+  } = req.body;
   
-  if (!customer_id || !configuration_id || !total_amount) {
-    return res.status(400).json({ error: 'Kunden-ID, Konfigurations-ID und Betrag sind erforderlich' });
+  if (!customer_id || !total_amount) {
+    return res.status(400).json({ error: 'Kunden-ID und Gesamtbetrag sind erforderlich' });
   }
 
   const order_number = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
   try {
-    const result = await pool.query(
-      `INSERT INTO orders (customer_id, configuration_id, order_number, total_amount, notes) 
+    let snapshot = configuration_snapshot || null;
+    if (!snapshot && configuration_id) {
+      const configResult = await pool.query(
+        'SELECT * FROM configurations WHERE id = $1',
+        [configuration_id]
+      );
+      if (configResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Konfiguration nicht gefunden' });
+      }
+      snapshot = configResult.rows[0];
+    }
+
+    if (!snapshot) {
+      return res.status(400).json({ error: 'Konfiguration-Snapshot ist erforderlich' });
+    }
+
+    const orderResult = await pool.query(
+      `INSERT INTO orders 
+       (customer_id, order_number, status, total_amount, shipping_address, billing_address, payment_method, notes) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [
+        customer_id,
+        order_number,
+        status || 'pending',
+        total_amount,
+        shipping_address || null,
+        billing_address || null,
+        payment_method || null,
+        notes || null
+      ]
+    );
+
+    const order = orderResult.rows[0];
+    const itemQuantity = quantity || snapshot.quantity || 1;
+    const itemTotal = total_price || total_amount;
+    const itemUnit = unit_price || (itemTotal / itemQuantity);
+
+    const itemResult = await pool.query(
+      `INSERT INTO order_items 
+       (order_id, configuration_snapshot, quantity, unit_price, total_price) 
        VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [customer_id, configuration_id, order_number, total_amount, notes]
+      [
+        order.id,
+        JSON.stringify(snapshot),
+        itemQuantity,
+        itemUnit,
+        itemTotal
+      ]
     );
+
+    if (configuration_id) {
+      await pool.query(
+        'UPDATE configurations SET status = $1 WHERE id = $2',
+        ['ordered', configuration_id]
+      );
+    }
     
-    await pool.query(
-      'UPDATE configurations SET status = $1 WHERE id = $2',
-      ['ordered', configuration_id]
-    );
-    
-    res.status(201).json(result.rows[0]);
+    res.status(201).json({ order, items: [itemResult.rows[0]] });
   } catch (err) {
     res.status(500).json({ error: 'Datenbankfehler' });
   }
@@ -261,10 +312,12 @@ app.post('/api/orders', async (req, res) => {
 app.get('/api/customers/:customerId/orders', async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT o.*, c.layer_colors, c.model_id, c.size_id
+      `SELECT o.*, 
+              COALESCE(json_agg(oi.* ORDER BY oi.id) FILTER (WHERE oi.id IS NOT NULL), '[]') AS items
        FROM orders o
-       LEFT JOIN configurations c ON o.configuration_id = c.id
+       LEFT JOIN order_items oi ON o.id = oi.order_id
        WHERE o.customer_id = $1 
+       GROUP BY o.id
        ORDER BY o.created_at DESC`,
       [req.params.customerId]
     );

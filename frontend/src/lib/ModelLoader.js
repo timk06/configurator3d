@@ -30,7 +30,6 @@ export function createModelLoader(sceneManager) {
         model.position.z = -center.z;
         model.position.y = -box.min.y;
 
-        console.log(`Model normalized. MaxDim: ${maxDimension}, BaseScale: ${scale}`);
     }
 
     function applySize(sizeFactor) {
@@ -39,7 +38,6 @@ export function createModelLoader(sceneManager) {
 
         const finalScale = baseScale * sizeFactor;
         model.scale.setScalar(finalScale);
-        console.log(`Size applied. Base: ${baseScale}, Factor: ${sizeFactor}, Final: ${finalScale}`);
     }
 
     async function loadModel(modelConfig) {
@@ -67,7 +65,6 @@ export function createModelLoader(sceneManager) {
                 }
 
                 // Debug: Zeige Material-Typ
-                console.log(`Mesh: "${child.name}", Material: ${child.material.type}, isMeshStandardMaterial: ${child.material.isMeshStandardMaterial}`);
 
                 extractedLayers.push({
                     name: child.name,
@@ -157,7 +154,6 @@ export function createModelLoader(sceneManager) {
             }
         });
 
-        console.log(`Finish applied: ${finishConfig.name}`);
     }
 
     function getOriginalColors() {

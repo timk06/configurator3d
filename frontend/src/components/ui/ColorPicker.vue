@@ -1,6 +1,6 @@
 <!-- components/ui/ColorPicker.vue -->
 <script setup>
-import { ref } from 'vue';
+import { ref, watch, nextTick } from 'vue';
 import { useColorPicker } from '@/composables/useColorPicker';
 
 const props = defineProps({
@@ -42,8 +42,14 @@ function applyColor() {
     emit('apply-color', hexColor.value);
 }
 
-// Initial laden
-loadLayerColor();
+watch(
+    () => props.layer,
+    async () => {
+        await nextTick();
+        loadLayerColor();
+    },
+    { immediate: true }
+);
 
 defineExpose({ loadLayerColor });
 </script>

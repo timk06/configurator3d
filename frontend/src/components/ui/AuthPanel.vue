@@ -19,8 +19,17 @@ const form = ref({
 
 const errorMsg = ref('');
 
+function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 async function handleSignIn() {
   errorMsg.value = '';
+
+  if (!isValidEmail(form.value.email)) {
+    errorMsg.value = 'Bitte eine gueltige E-Mail angeben';
+    return;
+  }
   
   try {
     await signIn(form.value.email, form.value.password);
@@ -32,13 +41,17 @@ async function handleSignIn() {
     loadFromStorage();
     
   } catch (err) {
-    console.error('Login Error:', err);
     errorMsg.value = err.message || 'Login fehlgeschlagen. Bitte Zugangsdaten prüfen.';
   }
 }   
 
 async function handleSignUp() {
   errorMsg.value = '';
+
+  if (!isValidEmail(form.value.email)) {
+    errorMsg.value = 'Bitte eine gueltige E-Mail angeben';
+    return;
+  }
   
   if (!form.value.name || !form.value.email || !form.value.password) {
     errorMsg.value = 'Bitte alle Felder ausfüllen';
@@ -61,7 +74,6 @@ async function handleSignUp() {
     form.value = { email: '', password: '', name: '' };
     
   } catch (err) {
-    console.error('Signup Error:', err);
     errorMsg.value = err.message || 'Registrierung fehlgeschlagen. Email bereits vergeben?';
   }
 }
