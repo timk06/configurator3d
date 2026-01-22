@@ -7,6 +7,7 @@ import { useModel } from './useModel';
 
 export function useSaveConfiguration() {
   const isSaving = ref(false);
+  const isLoadingPreset = ref(false);
   const saveError = ref(null);
   const lastSavedId = ref(null);
 
@@ -104,7 +105,7 @@ export function useSaveConfiguration() {
   }
 
   async function loadPreset(presetId) {
-    isSaving.value = true;
+    isLoadingPreset.value = true;
     saveError.value = null;
 
     try {
@@ -114,11 +115,7 @@ export function useSaveConfiguration() {
         throw new Error('Preset ist leer oder undefined');
       }
 
-      // 1. Modell-Lade-Signal zurücksetzen (wichtig!)
-      const { resetModelLoaded } = useModel();
-      resetModelLoaded();
-
-      // 2. Konfiguration laden (triggert Modell-Wechsel)
+      // 2. Konfiguration laden 
       loadConfiguration({
         modelId: preset.model_id,
         sizeId: preset.size_id,
@@ -131,9 +128,9 @@ export function useSaveConfiguration() {
         personalization: preset.personalization,
       });
 
-      // 3. Warte bis Modell geladen ist (maximal 5 Sekunden)
+      // 3. Warte bis Modell geladen ist (maximal 10 Sekunden)
       let waited = 0;
-      const maxWait = 5000;
+      const maxWait = 10000;
       const checkInterval = 100;
       
       while (!layers.value || layers.value.length === 0) {
@@ -178,21 +175,18 @@ export function useSaveConfiguration() {
       saveError.value = err.message;
       throw err;
     } finally {
-      isSaving.value = false;
+      isLoadingPreset.value = false;
     }
   }
 
   async function loadFromSnapshot(snapshot) {
-    isSaving.value = true;
+    isLoadingPreset.value = true;
     saveError.value = null;
 
     try {
       if (!snapshot) {
         throw new Error('Snapshot ist leer oder undefined');
       }
-
-      const { resetModelLoaded } = useModel();
-      resetModelLoaded();
 
       loadConfiguration({
         modelId: snapshot.model_id || snapshot.modelId,
@@ -208,7 +202,7 @@ export function useSaveConfiguration() {
       });
 
       let waited = 0;
-      const maxWait = 5000;
+      const maxWait = 10000;
       const checkInterval = 100;
 
       while (!layers.value || layers.value.length === 0) {
@@ -233,12 +227,13 @@ export function useSaveConfiguration() {
       saveError.value = err.message;
       throw err;
     } finally {
-      isSaving.value = false;
+      isLoadingPreset.value = false;
     }
   }
 
   return {
     isSaving,
+    isLoadingPreset,
     saveError,
     lastSavedId,
     saveConfiguration,

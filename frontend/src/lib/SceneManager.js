@@ -262,6 +262,16 @@ export function createSceneManager() {
                 fbxLoader.load(
                     filePath,
                     (object) => {
+                        if (object?.animations?.length) {
+                            console.log('[FBX] animations:', object.animations.map(a => ({
+                                name: a.name,
+                                duration: a.duration,
+                                tracks: a.tracks?.length || 0
+                            })));
+                        } else {
+                            console.log('[FBX] no animations found');
+                        }
+
                         // Wrap FBX in ein GLTF-ähnliches Objekt für konsistente API
                         resolve({ scene: object });
                     },

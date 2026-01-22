@@ -7,7 +7,7 @@ import { useSaveConfiguration } from '@/composables/useSaveConfiguration';
 import { useOrderReorder } from '@/composables/useOrderReorder';
 import { useAuthModal } from '@/composables/useAuthModal';
 import { orderApi } from '@/lib/api';
-import { ref, onMounted } from 'vue';
+import { reactive, toRefs, onMounted } from 'vue';
 
 const {
     showSaveModal,
@@ -24,14 +24,26 @@ const { loadFromSnapshot } = useSaveConfiguration();
 const { setReorder } = useOrderReorder();
 const { isAuthModalOpen, closeAuthModal } = useAuthModal();
 
-const loginForm = ref({ name: '', email: '' });
-const loginError = ref('');
-const loginLoading = ref(false);
-const logoutLoading = ref(false);
-const showOrdersModal = ref(false);
-const orders = ref([]);
-const ordersLoading = ref(false);
-const ordersError = ref('');
+const state = reactive({
+  loginForm: { name: '', email: '' },
+  loginError: '',
+  loginLoading: false,
+  logoutLoading: false,
+  showOrdersModal: false,
+  orders: [],
+  ordersLoading: false,
+  ordersError: ''
+});
+const {
+  loginForm,
+  loginError,
+  loginLoading,
+  logoutLoading,
+  showOrdersModal,
+  orders,
+  ordersLoading,
+  ordersError
+} = toRefs(state);
 
 function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -144,14 +156,17 @@ async function loadOrders() {
 
 async function handleOrderSelect(order) {
   try {
+    console.log(order)
     const item = order?.items?.[0];
-    let snapshot = item?.configuration_snapshot || item?.configurationSnapshot;
+  
+    let snapshot = item.configuration_snapshot;
     if (typeof snapshot === 'string') {
       snapshot = JSON.parse(snapshot);
     }
     if (!snapshot) {
       throw new Error('Snapshot fehlt.');
     }
+    console.log(snapshot)
     await loadFromSnapshot(snapshot);
     setReorder(order?.id || null);
     showOrdersModal.value = false;

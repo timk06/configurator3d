@@ -1,17 +1,19 @@
 // composables/useSavedDesigns.js
-import { ref } from 'vue';
+import { reactive, toRefs } from 'vue';
 import { configurationApi } from '@/lib/api';
 import { useCustomer } from './useCustomer';
 import { useAuthModal } from './useAuthModal';
 
 // Shared state
-const savedConfigs = ref([]);
-const showSaveModal = ref(false);
-const showLoadModal = ref(false);
-const saveConfigName = ref('');
-const activeConfigId = ref(null);
-const activeConfigName = ref('');
-const isLoadingConfigs = ref(false);
+const state = reactive({
+    savedConfigs: [],
+    showSaveModal: false,
+    showLoadModal: false,
+    saveConfigName: '',
+    activeConfigId: null,
+    activeConfigName: '',
+    isLoadingConfigs: false
+});
 
 // Callbacks vom Editor
 let onLoadCallback = null;
@@ -26,19 +28,19 @@ export function useSavedDesigns() {
     async function loadFromServer() {
         const customerId = currentCustomer.value?.id;
         if (!customerId) {
-            savedConfigs.value = [];
+            state.savedConfigs = [];
             return;
         }
 
-        isLoadingConfigs.value = true;
+        state.isLoadingConfigs = true;
         try {
             const serverConfigs = await configurationApi.getByCustomer(customerId);
-            savedConfigs.value = serverConfigs || [];
+            state.savedConfigs = serverConfigs || [];
         } catch (err) {
             console.error('Fehler beim Laden der Konfigurationen:', err);
-            savedConfigs.value = [];
+            state.savedConfigs = [];
         } finally {
-            isLoadingConfigs.value = false;
+            state.isLoadingConfigs = false;
         }
     }
 
@@ -49,13 +51,13 @@ export function useSavedDesigns() {
             return;
         }
 
-        if (activeConfigId.value) {
-            const existing = savedConfigs.value.find(c => c.id === activeConfigId.value);
-            saveConfigName.value = existing?.preset_name || activeConfigName.value || '';
+        if (state.activeConfigId) {
+            const existing = state.savedConfigs.find(c => c.id === state.activeConfigId);
+            state.saveConfigName = existing?.preset_name || state.activeConfigName || '';
         } else {
-            saveConfigName.value = '';
+            state.saveConfigName = '';
         }
-        showSaveModal.value = true;
+        state.showSaveModal = true;
     }
 
     async function saveCurrentConfig(options = {}) {
@@ -69,9 +71,9 @@ export function useSavedDesigns() {
         const layerColors = getLayerColorsCallback ? getLayerColorsCallback() : {};
 
         const forceNew = options.forceNew === true;
-        const existingIndex = savedConfigs.value.findIndex(c => c.id === activeConfigId.value);
-        const existing = existingIndex >= 0 ? savedConfigs.value[existingIndex] : null;
-        const resolvedName = saveConfigName.value.trim() || existing?.preset_name || activeConfigName.value || `Design ${savedConfigs.value.length + 1}`;
+        const existingIndex = state.savedConfigs.findIndex(c => c.id === state.activeConfigId);
+        const existing = existingIndex >= 0 ? state.savedConfigs[existingIndex] : null;
+        const resolvedName = state.saveConfigName.trim() || existing?.preset_name || state.activeConfigName || `Design ${state.savedConfigs.length + 1}`;
 
         const payload = {
             preset_name: resolvedName,
@@ -89,24 +91,24 @@ export function useSavedDesigns() {
         };
 
         try {
-            const shouldCreateNew = forceNew || !activeConfigId.value || !existing;
+            const shouldCreateNew = forceNew || !state.activeConfigId || !existing;
 
             if (shouldCreateNew) {
                 // Neues Design erstellen
                 const created = await configurationApi.save(payload);
-                savedConfigs.value.unshift(created);
-                activeConfigId.value = created.id;
-                activeConfigName.value = created.preset_name;
+                state.savedConfigs.unshift(created);
+                state.activeConfigId = created.id;
+                state.activeConfigName = created.preset_name;
             } else {
                 // Bestehendes Design aktualisieren
-                await configurationApi.update(activeConfigId.value, {
+                await configurationApi.update(state.activeConfigId, {
                     layer_colors: payload.layer_colors,
                     quantity: payload.quantity,
                     status: payload.status
                 });
                 // Lokale Liste aktualisieren
                 if (existingIndex >= 0) {
-                    savedConfigs.value[existingIndex] = {
+                    state.savedConfigs[existingIndex] = {
                         ...existing,
                         preset_name: resolvedName,
                         layer_colors: payload.layer_colors
@@ -114,8 +116,8 @@ export function useSavedDesigns() {
                 }
             }
 
-            showSaveModal.value = false;
-            saveConfigName.value = '';
+            state.showSaveModal = false;
+            state.saveConfigName = '';
         } catch (err) {
             console.error('Fehler beim Speichern:', err);
         }
@@ -125,9 +127,9 @@ export function useSavedDesigns() {
         if (onLoadCallback) {
             onLoadCallback(config);
         }
-        activeConfigId.value = config?.id ?? null;
-        activeConfigName.value = config?.preset_name || '';
-        showLoadModal.value = false;
+        state.activeConfigId = config?.id ?? null;
+        state.activeConfigName = config?.preset_name || '';
+        state.showLoadModal = false;
     }
 
     async function deleteSavedConfig(configId) {
@@ -136,11 +138,11 @@ export function useSavedDesigns() {
 
         try {
             await configurationApi.delete(configId);
-            savedConfigs.value = savedConfigs.value.filter(c => c.id !== configId);
+            state.savedConfigs = state.savedConfigs.filter(c => c.id !== configId);
 
-            if (activeConfigId.value === configId) {
-                activeConfigId.value = null;
-                activeConfigName.value = '';
+            if (state.activeConfigId === configId) {
+                state.activeConfigId = null;
+                state.activeConfigName = '';
             }
         } catch (err) {
             console.error('Fehler beim Löschen:', err);
@@ -154,13 +156,7 @@ export function useSavedDesigns() {
     }
 
     return {
-        savedConfigs,
-        showSaveModal,
-        showLoadModal,
-        saveConfigName,
-        activeConfigId,
-        activeConfigName,
-        isLoadingConfigs,
+        ...toRefs(state),
         openSaveModal,
         saveCurrentConfig,
         loadSavedConfig,
