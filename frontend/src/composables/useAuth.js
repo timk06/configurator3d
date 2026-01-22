@@ -1,7 +1,6 @@
 // composables/useAuth.js
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
-import { customerApi } from '@/lib/api'
 
 const user = ref(null)
 const session = ref(null)
@@ -100,27 +99,30 @@ async function loadAndStoreCustomer(email) {
   try {
     const { customerApi } = await import('@/lib/api')
     const customer = await customerApi.getByEmail(email)
-    
+
     if (customer) {
       localStorage.setItem('customer', JSON.stringify(customer))
-      
+
       // Aktualisiere reactive customer in useCustomer
       try {
         const mod = await import('@/composables/useCustomer')
         const { loadFromStorage } = mod.useCustomer()
         loadFromStorage()
       } catch (err) {
+        console.error('Fehler beim Laden des Customers:', err)
       }
 
-      // DIREKT nach Login: Merge Server-Presets mit Local und speichere zu localStorage
+      // Lade gespeicherte Designs vom Server
       try {
         const savedMod = await import('@/composables/useSavedDesigns')
-        const { syncWithServer } = savedMod.useSavedDesigns()
-        await syncWithServer(customer.id, 'login')
+        const { loadFromServer } = savedMod.useSavedDesigns()
+        await loadFromServer()
       } catch (err) {
+        console.error('Fehler beim Laden der Designs:', err)
       }
     }
   } catch (err) {
+    console.error('Fehler beim Laden des Customers:', err)
   }
 }
   // Logout
@@ -129,33 +131,17 @@ async function loadAndStoreCustomer(email) {
     error.value = null
 
     try {
-      // VOR dem Abmelden: Synchronisiere alle localStorage-Änderungen zum Server (UPLOAD)
-      try {
-        if (user.value?.email) {
-          const { customerApi } = await import('@/lib/api')
-          const customer = await customerApi.getByEmail(user.value.email).catch(() => null)
-          
-          if (customer?.id) {
-            const { useSavedDesigns } = await import('@/composables/useSavedDesigns')
-            const { syncWithServer } = useSavedDesigns()
-            await syncWithServer(customer.id, 'upload')
-          }
-        }
-      } catch (err) {
-      }
-
       const { error: signOutError } = await supabase.auth.signOut()
       if (signOutError) throw signOutError
 
       session.value = null
       user.value = null
-      
+
       // LocalStorage customer clearing
       localStorage.removeItem('customer')
-      
+
       // Reload page to clear all states
       window.location.reload()
-
 
     } catch (err) {
       error.value = err.message

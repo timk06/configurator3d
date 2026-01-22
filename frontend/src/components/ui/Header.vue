@@ -5,6 +5,7 @@ import { useAuth } from '@/composables/useAuth';
 import { useCustomer } from '@/composables/useCustomer';
 import { useSaveConfiguration } from '@/composables/useSaveConfiguration';
 import { useOrderReorder } from '@/composables/useOrderReorder';
+import { useAuthModal } from '@/composables/useAuthModal';
 import { orderApi } from '@/lib/api';
 import { ref, onMounted } from 'vue';
 
@@ -21,8 +22,8 @@ const { user, signIn, signUp, signOut, initAuth } = useAuth();
 const { currentCustomer, loadFromStorage } = useCustomer();
 const { loadFromSnapshot } = useSaveConfiguration();
 const { setReorder } = useOrderReorder();
+const { isAuthModalOpen, closeAuthModal } = useAuthModal();
 
-const showLoginModal = ref(false);
 const loginForm = ref({ name: '', email: '' });
 const loginError = ref('');
 const showOrdersModal = ref(false);
@@ -40,7 +41,7 @@ onMounted(() => {
 
 async function handleLogin() {
   loginError.value = '';
-  
+
   if (!isValidEmail(loginForm.value.email)) {
     loginError.value = 'Bitte eine gueltige E-Mail angeben';
     return;
@@ -51,22 +52,22 @@ async function handleLogin() {
     return;
   }
 
+  try {
     try {
-      try {
-        await signIn(loginForm.value.email, 'quicklogin123');
-      } catch {
-        await signUp(loginForm.value.email, 'quicklogin123', loginForm.value.name);
-        await signIn(loginForm.value.email, 'quicklogin123');
-      }
-      
-      showLoginModal.value = false;
-      loginForm.value = { name: '', email: '' };
-      // Customer in composable neu laden, damit andere Komponenten reaktiv aktualisiert werden
-      try {
-        await loadFromStorage();
-      } catch (err) {
-        console.warn('Konnte Customer nicht neu laden:', err);
-      }
+      await signIn(loginForm.value.email, 'quicklogin123');
+    } catch {
+      await signUp(loginForm.value.email, 'quicklogin123', loginForm.value.name);
+      await signIn(loginForm.value.email, 'quicklogin123');
+    }
+
+    closeAuthModal();
+    loginForm.value = { name: '', email: '' };
+    // Customer in composable neu laden
+    try {
+      await loadFromStorage();
+    } catch (err) {
+      console.warn('Konnte Customer nicht neu laden:', err);
+    }
   } catch (err) {
     console.error('Login Error:', err);
     loginError.value = 'Fehler beim Anmelden: ' + err.message;
@@ -110,11 +111,6 @@ function getOrderSummary(order) {
 }
 
 async function openOrders() {
-  if (!currentCustomer.value?.id) {
-    showLoginModal.value = true;
-    return;
-  }
-
   showOrdersModal.value = true;
   await loadOrders();
 }
@@ -171,7 +167,8 @@ async function handleOrderSelect(order) {
 
     <!-- Aktionen + Auth -->
     <div class="flex items-center gap-3">
-      <button @click="openOrders"
+      <!-- Meine Bestellungen - nur wenn eingeloggt -->
+      <button v-if="user" @click="openOrders"
           class="flex items-center gap-2 bg-white/80 backdrop-blur-xl hover:bg-white text-slate-700 px-4 py-2.5 rounded-full text-sm font-bold shadow-sm border border-slate-200/50 transition-all"
           type="button">
           <ShoppingBag class="w-4 h-4" />
@@ -180,13 +177,16 @@ async function handleOrderSelect(order) {
 
       <!-- Auth Button -->
       <div class="border-l border-slate-200/50 pl-3 ml-1">
-        <button v-if="!user" @click="showLoginModal = true"
-            class="flex items-center justify-center bg-green-500 hover:bg-green-600 text-white w-10 h-10 rounded-full shadow-sm transition-all"
-            title="Anmelden">
-            <User class="w-4 h-4" />
+        <button v-if="!user" @click="isAuthModalOpen = true"
+            class="flex items-center gap-3 bg-white/80 backdrop-blur-xl hover:bg-white pl-5 pr-3 py-2.5 rounded-full shadow-sm border border-slate-200/50 transition-all group">
+            <span class="font-semibold text-sm text-slate-700">Anmelden / Registrieren</span>
+            <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center group-hover:scale-105 transition-transform">
+              <User class="w-4 h-4 text-white" />
+            </div>
         </button>
         <div v-else class="flex items-center gap-2 bg-white/80 backdrop-blur-xl px-3 py-2.5 rounded-full text-sm font-bold shadow-sm border border-slate-200/50">
-          <User class="w-4 h-4 text-green-600" />
+          <User class="w-4 h-4 text-blue-600" />
+          <span class="text-slate-700">{{ currentCustomer?.name || user?.email }}</span>
           <button @click="handleLogout" class="p-1 hover:bg-red-100 rounded-full transition-colors ml-1" title="Abmelden">
             <LogOut class="w-4 h-4 text-red-600" />
           </button>
@@ -298,12 +298,12 @@ async function handleOrderSelect(order) {
 
   <!-- Login Modal -->
   <Teleport to="body">
-    <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0" 
-      enter-to-class="opacity-100" leave-active-class="transition duration-200 ease-in" 
+    <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0"
+      enter-to-class="opacity-100" leave-active-class="transition duration-200 ease-in"
       leave-from-class="opacity-100" leave-to-class="opacity-0">
-      <div v-if="showLoginModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div v-if="isAuthModalOpen" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div @click.stop class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 relative">
-          <button @click="showLoginModal = false" class="absolute top-4 right-4 p-2 hover:bg-gray-100 rounded-full transition-colors">
+          <button @click="closeAuthModal" class="absolute top-4 right-4 p-2 hover:bg-gray-100 rounded-full transition-colors">
             <X class="w-5 h-5" />
           </button>
 
@@ -317,7 +317,7 @@ async function handleOrderSelect(order) {
                 v-model="loginForm.name"
                 type="text"
                 placeholder="Ihr Name"
-                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
               />
             </div>
 
@@ -327,7 +327,7 @@ async function handleOrderSelect(order) {
                 v-model="loginForm.email"
                 type="email"
                 placeholder="Ihre E-Mail"
-                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
               />
             </div>
 
@@ -335,9 +335,9 @@ async function handleOrderSelect(order) {
               {{ loginError }}
             </div>
 
-            <button 
+            <button
               type="submit"
-              class="w-full bg-green-500 hover:bg-green-600 text-white py-3 rounded-lg font-bold transition-colors"
+              class="w-full bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-lg font-bold transition-colors"
             >
               Anmelden
             </button>

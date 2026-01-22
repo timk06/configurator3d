@@ -15,17 +15,6 @@ const savedDesigns = ref([]);
 const isLoading = ref(false);
 const isOpen = ref(false);
 const deleteConfirm = ref(null);
-const debugPreset = true;
-
-function makeSignature(item) {
-  return `${item.preset_name || item.name || ''}::${item.model_id || item.modelId || ''}::${item.size_id || item.sizeId || ''}::${JSON.stringify(item.layer_colors || item.layerColors || {})}`;
-}
-
-function makeKey(item) {
-  const id = item?.id ?? item?.ID ?? item?.config_id;
-  if (id !== null && id !== undefined) return `id:${id}`;
-  return `sig:${makeSignature(item)}`;
-}
 
 function toggleGallery() {
   isOpen.value = !isOpen.value;
@@ -35,43 +24,18 @@ function toggleGallery() {
 }
 
 async function loadAllDesigns() {
+  if (!currentCustomer.value?.id) {
+    savedDesigns.value = [];
+    return;
+  }
+
   isLoading.value = true;
   try {
-    const localRaw = JSON.parse(localStorage.getItem('savedConfigs') || '[]');
-    const localDesigns = Array.isArray(localRaw) ? localRaw : [];
-
-    if (debugPreset) {
-    }
-
-    if (!currentCustomer.value?.id) {
-      savedDesigns.value = localDesigns;
-      return;
-    }
-
     const designs = await configurationApi.getByCustomer(currentCustomer.value.id);
-    const serverDesigns = Array.isArray(designs) ? designs : [];
-
-    const merged = [];
-    const seen = new Set();
-    for (const item of serverDesigns) {
-      const key = makeKey(item);
-      if (!seen.has(key)) {
-        merged.push(item);
-        seen.add(key);
-      }
-    }
-    for (const local of localDesigns) {
-      const key = makeKey(local);
-      if (!seen.has(key)) {
-        merged.push(local);
-        seen.add(key);
-      }
-    }
-
-    savedDesigns.value = merged;
-    if (debugPreset) {
-    }
+    savedDesigns.value = Array.isArray(designs) ? designs : [];
   } catch (err) {
+    console.error('Fehler beim Laden der Designs:', err);
+    savedDesigns.value = [];
   } finally {
     isLoading.value = false;
   }
@@ -202,48 +166,24 @@ function getSizeName(sizeId) {
 }
 
 onMounted(() => {
-  savedDesigns.value = Array.isArray(savedConfigs.value) ? [...savedConfigs.value] : [];
   if (isLoggedIn.value) {
     loadAllDesigns();
   }
 });
 
+// Aktualisiere die Liste wenn sich savedConfigs ändert
 watch(savedConfigs, (newVal) => {
-  const local = Array.isArray(newVal) ? [...newVal] : [];
-  if (!currentCustomer.value?.id) {
-    savedDesigns.value = local;
-    return;
-  }
-  if (!isOpen.value) {
-    return;
-  }
-  const merged = [];
-  const seen = new Set();
-  for (const item of savedDesigns.value) {
-    const key = makeKey(item);
-    if (!seen.has(key)) {
-      merged.push(item);
-      seen.add(key);
-    }
-  }
-  for (const item of local) {
-    const key = makeKey(item);
-    if (!seen.has(key)) {
-      merged.push(item);
-      seen.add(key);
-    }
-  }
-  savedDesigns.value = merged;
+  savedDesigns.value = Array.isArray(newVal) ? [...newVal] : [];
 }, { deep: true });
 </script>
 
 <template>
   <div>
-    <!-- Trigger Button -->
-    <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 scale-90" 
-      enter-to-class="opacity-100 scale-100" leave-active-class="transition duration-200" 
+    <!-- Trigger Button - nur wenn eingeloggt -->
+    <transition enter-active-class="transition duration-200" enter-from-class="opacity-0 scale-90"
+      enter-to-class="opacity-100 scale-100" leave-active-class="transition duration-200"
       leave-from-class="opacity-100" leave-to-class="opacity-0">
-      <button v-if="!isOpen" @click="toggleGallery"
+      <button v-if="!isOpen && isLoggedIn" @click="toggleGallery"
         class="fixed left-6 bottom-6 z-40 bg-blue-600 hover:bg-blue-700 text-white px-6 py-4 rounded-full shadow-2xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex items-center gap-3 group">
         <FolderOpen class="w-5 h-5 group-hover:scale-110 transition-transform" />
         <span class="font-medium">Meine Presets</span>

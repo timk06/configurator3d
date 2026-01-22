@@ -9,7 +9,6 @@ import { productConfig } from '@/config/productConfig';
 import LayerSelector from '@/components/ui/LayerSelector.vue';
 import ColorPicker from '@/components/ui/ColorPicker.vue';
 import DesignGallery from '@/components/ui/DesignGallery.vue';
-import AuthPanel from '@/components/ui/AuthPanel.vue';
 
 import { ChevronDown, Loader2, X, RotateCcw, Save } from 'lucide-vue-next';
 const canvasRef = ref(null);
@@ -252,9 +251,7 @@ onUnmounted(() => {
 
 <template>
     <div class="relative w-full h-full bg-gradient-to-br from-slate-50 to-slate-200 overflow-hidden antialiased">
-            <!-- Auth Panel -->
-    <AuthPanel />
-         <!-- Design Gallery -->
+        <!-- Design Gallery -->
         <DesignGallery />
 
         <!-- Editor Toolbar - nur Modell/Größe/Finish -->
